@@ -4,10 +4,11 @@ import { FREEWAY, fwAt, fwPos, fwZ } from './geo.js';
 import { walker } from './fallbacks.js';
 import { FONT } from './textures.js';
 import { BINDS, Player, VIEW } from './player.js';
+import { COLORS, MAX, PRIZES, formation, sendGap } from './crew.js';
 
 const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const LIB = ['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'], SRI = 'sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR';
-const ROOM = /^YL-\d{4}$/, COLORS = ['#ff3f8e', '#12c2e9', '#ffb300', '#00c781'], MODES = { free: '🌆 自由同樂', race: '🏁 國道極速衝刺賽', coop: '🤝 雙城合作逃離' }, CARS = ['scooter', 'sports', 'police', 'sedan', 'truck'], MAX = 4;
+const ROOM = /^YL-\d{4}$/, MODES = { free: '🌆 自由同樂', race: '🏁 國道極速衝刺賽', coop: '🤝 雙城合作逃離' }, CARS = ['scooter', 'sports', 'police', 'sedan', 'truck'];
 const QUICK = ['國道飆起來！', '西螺服務區集合！', '小心國道警車！', '等我一下！'], NICKS = ['西螺車神', '虎尾飆仔', '濁水溪浪子', '國道阿凱', '醬油快遞', '布袋戲飆客', '麻糬車隊長'];
 const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, '0')).join('');
 const num = (v, a, b, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, a, b) : d), text = (v, n) => String(typeof v === 'string' ? v : '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e]/g, '').trim().slice(0, n), hex = (v, d) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : d);
@@ -96,10 +97,10 @@ class Race {
     if (this.phase === 'end' && now > this.until) this.stop(); if (this.n++ % 10 === 0) this.board();
   }
   safe(t) { return t.replace(/[&<>"']/g, ''); }
-  finish(e, ms, mine) { if (e.ms || this.phase !== 'go') return; e.ms = Math.max(1, ms); if (mine) { this.G.sound.passed(); const r = this.rank().indexOf(e) + 1; this.G.toast(`🏁 ${this.safe(e.name)} 第 ${r} 名　${sec(ms)}`); if (!this.G.p2) { this.G.addCash([1000, 500, 300, 200][r - 1] || 200); this.M.net.send('f', { ms }); } } this.board(); }
+  finish(e, ms, mine) { if (e.ms || this.phase !== 'go') return; e.ms = Math.max(1, ms); if (mine) { this.G.sound.passed(); const r = this.rank().indexOf(e) + 1; this.G.toast(`🏁 ${this.safe(e.name)} 第 ${r} 名　${sec(ms)}`); if (!this.G.p2) { this.G.addCash(PRIZES[r - 1] || PRIZES[PRIZES.length - 1]); this.M.net.send('f', { ms }); } } this.board(); }
   rank() { return [...this.list].sort((a, b) => (a.ms || 1e9) - (b.ms || 1e9) || b.s - a.s); }
   board() {
-    const r = this.rank(), t = this.phase === 'set' ? '準備起跑' : this.phase === 'end' ? '比賽結果' : sec(performance.now() - this.go); $('race').querySelector('h3').textContent = `🏁 國道一號極速衝刺賽　${t}`;
+    const r = this.rank(), t = this.phase === 'set' ? '準備起跑' : this.phase === 'end' ? '比賽結果' : sec(performance.now() - this.go); $('race').querySelector('h3').innerHTML = `🏁 <span class="u">國道一號極速衝刺賽　</span>${t}`;
     $('race').querySelector('ol').replaceChildren(...r.map((e, i) => { const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('span'), c = document.createElement('span'); a.textContent = `${i + 1}`; b.textContent = e.name; b.style.color = e.color; c.textContent = e.ms ? sec(e.ms) : this.phase === 'end' ? '未完賽' : `剩 ${Math.max(0, ((this.s1 - e.s) * 0.002)).toFixed(1)} 公里`; li.append(a, b, c); return li; }));
   }
   leave(id) { this.list = this.list.filter((e) => e.id !== id); }
@@ -117,7 +118,7 @@ export class Multi {
     $('lcode').oninput = () => { $('lcode').value = $('lcode').value.toUpperCase().replace(/[^YL\d-]/g, ''); }; $('lcode').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) this.join($('lcode').value); };
     $('lobby').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); this.close(); } });
     $('quick').replaceChildren(...QUICK.map((t) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => this.chat(t); return b; })); $('chatform').onsubmit = (e) => { e.preventDefault(); this.chat($('chatin').value); }; $('chatin').onkeydown = (e) => { if (e.key === 'Escape') this.closeChat(); };
-    addEventListener('pagehide', () => this.net.close()); addEventListener('beforeunload', (e) => { if (G.p2 && G.state === 'play') e.preventDefault(); }); setInterval(() => this.pulse(), 50);
+    addEventListener('pagehide', () => this.net.close()); addEventListener('beforeunload', (e) => { if (G.p2 && G.state === 'play') e.preventDefault(); }); this.beat();
     const q = (new URLSearchParams(location.search).get('room') || '').toUpperCase(); if (ROOM.test(q)) { $('lcode').value = q; this.open(); this.say(`朋友邀你加入房間 ${q}，按「加入」就能會合。`); }
   }
   // ---------- 房間視窗 ----------
@@ -129,19 +130,19 @@ export class Multi {
   pick(m) { if (!MODES[m] || (this.on && !this.net.host)) return; this.mode = m; for (const b of document.querySelectorAll('.lmodes button')) b.classList.toggle('on', b.dataset.m === m); }
   nick() { const n = text($('lname').value, 12) || NICKS[0]; $('lname').value = n; try { localStorage.setItem('yunlin.nick', n); } catch { return n; } return n; }
   panel() {
-    $('lform').hidden = this.on; $('lroom').hidden = !this.on; $('room').hidden = !this.on; $('chat').hidden = !this.on; if (!this.on) return; const H = this.net.host; $('lshow').textContent = $('rcode').textContent = this.code; $('lgo').disabled = !H && !this.started; $('lgo').textContent = this.started ? '進入遊戲' : H ? `開始遊戲（${MODES[this.mode]}）` : '等房主開始…';
-    $('lplayers').replaceChildren(...[...this.players.values()].map((p) => { const li = document.createElement('li'); li.textContent = `● ${p.name}${p.host ? '（房主）' : ''}${p.id === this.net.id ? '（你）' : ''}`; li.style.color = p.color; return li; }));
+    $('lform').hidden = this.on; $('lroom').hidden = !this.on; $('room').hidden = !this.on; $('chat').hidden = !this.on; if (!this.on) return; const H = this.net.host; $('lshow').textContent = $('rcode').textContent = this.code; $('lcount').textContent = `${this.players.size}／${MAX} 人`; $('lgo').disabled = !H && !this.started; $('lgo').textContent = this.started ? '進入遊戲' : H ? `開始遊戲（${MODES[this.mode]}）` : '等房主開始…';
+    $('lplayers').replaceChildren(...[...this.players.values()].map((p) => { const li = document.createElement('li'), i = document.createElement('i'), n = document.createElement('span'), s = document.createElement('small'); i.style.background = li.style.color = p.color; n.textContent = p.name; s.textContent = [p.host && '房主', p.id === this.net.id && '你'].filter(Boolean).join('・'); li.append(i, n, s); return li; }));
   }
   // ---------- 建立與加入 ----------
   async create(tries = 0) {
-    if (this.busy) return; this.busy = true; const name = this.nick(); this.code = `YL-${1000 + Math.floor(Math.random() * 9000)}`; this.say('建立房間中…'); const wait = this.net.open(this.code, true); this.on = true; this.started = false; this.players.clear(); this.players.set(this.net.id, { id: this.net.id, name, color: COLORS[0], host: true }); this.panel(); this.busy = false;
+    if (this.busy) return; this.busy = true; const name = this.nick(); this.code = `YL-${1000 + Math.floor(Math.random() * 9000)}`; this.say('建立房間中…'); const wait = this.net.open(this.code, true); this.race.stop(); this.on = true; this.started = false; this.players.clear(); this.players.set(this.net.id, { id: this.net.id, name, color: COLORS[0], host: true }); this.panel(); this.busy = false;
     try { await wait; if (this.on) this.say(this.local('房間開好了，把邀請連結傳給朋友。')); } catch (e) { if (!this.on) return; if (e.message === 'unavailable-id' && tries < 4) { this.drop(); return this.create(tries + 1); } this.say(`${WHY[e.message] || '跨裝置連線暫時不通'}。同一台電腦的其他分頁仍能用這個房號加入，也可以改玩「雙人分割畫面」。`, true); }
   }
   local(t) { return /^(localhost|127\.|\[::1\])/.test(location.hostname) ? `${t}你現在開的是本機版，連結只有這台電腦能開；跨裝置請用線上版，或請朋友在自己的遊戲輸入房號。` : t; }
   async join(raw) {
     const code = text(raw, 9).toUpperCase().replace(/^(YL)?-?(\d{4})$/, 'YL-$2'); if (!ROOM.test(code)) return this.say('房號格式是 YL- 加四個數字，例如 YL-4829。', true); if (this.busy) return; this.busy = true; const name = this.nick(); this.code = code; this.say(`正在加入 ${code}…`); this.why = ''; let done = null; const got = new Promise((r) => (done = r)); this.joined = done;
     this.net.open(code, false).catch((e) => { this.why = this.why || e.message; }); const hi = () => { if (!this.on) this.net.send('hi', { name }); }; setTimeout(hi, 60); const t = setInterval(hi, 700), limit = setTimeout(() => done(false), 12000), r = await got; clearInterval(t); clearTimeout(limit); this.busy = false; this.joined = null;
-    if (r === true) { this.panel(); this.say(this.started ? '已加入！按「進入遊戲」會合。' : '已加入，等房主開始。'); return; } this.net.close(); this.say(r === 'full' ? '這個房間已經滿 4 人了。' : `${WHY[this.why] || '沒有收到房主回應，請確認房號和房主是否在線'}。也可以把邀請連結開在同一台電腦的另一個分頁，或改玩「雙人分割畫面」。`, true);
+    if (r === true) { this.race.stop(); this.panel(); this.say(this.started ? '已加入！按「進入遊戲」會合。' : '已加入，等房主開始。'); return; } this.net.close(); this.say(r === 'full' ? `這個房間已經滿 ${MAX} 人了。` : `${WHY[this.why] || '沒有收到房主回應，請確認房號和房主是否在線'}。也可以把邀請連結開在同一台電腦的另一個分頁，或改玩「雙人分割畫面」。`, true);
   }
   status(s) { if (s === 'linked') this.net.send('hi', { name: text($('lname').value, 12) || NICKS[0] }); else if (s === 'lost') { if (this.on && !this.bcHost()) this.hostGone(); } else { this.why = s; if (s === 'peer-unavailable' && this.joined) setTimeout(() => this.joined?.(false), 1500); } }
   bcHost() { return performance.now() - (this.bcSeen || -1e9) < 3000; }
@@ -149,7 +150,7 @@ export class Multi {
   launch() { if (this.net.host && !this.started) { this.started = true; this.roster(); this.net.send('g', { mode: this.mode }); } this.begin(this.mode); }
   begin(mode) {
     const G = this.G; $('lobby').classList.remove('on'); document.activeElement?.blur(); this.started = true; const want = mode === 'coop' ? 'escape' : 'free'; if (G.state === 'lobby') G.state = 'play';
-    if (G.state !== 'play' || G.mode !== want || G.p2) { G.start(want); const i = [...this.players.keys()].indexOf(this.net.id), P = G.player; if (i > 0) P.place(P.pos.x - Math.sin(P.heading) * 2.4 * i, P.pos.z - Math.cos(P.heading) * 2.4 * i, P.heading); } this.panel(); G.toast(`🌐 房間 ${this.code}　按 <kbd>Y</kbd> 聊天${mode === 'coop' ? '' : '，<kbd>P</kbd> 開國道衝刺賽'}`); if (mode === 'race' && this.net.host) setTimeout(() => this.on && !this.race.on && this.raceKey(), 2600);
+    if (G.state !== 'play' || G.mode !== want || G.p2) { G.start(want); const i = [...this.players.keys()].indexOf(this.net.id), P = G.player; if (i >= 0 && this.players.size > 1) { const [r, b] = formation(i), h = P.heading; P.place(P.pos.x - Math.cos(h) * r - Math.sin(h) * b, P.pos.z + Math.sin(h) * r - Math.cos(h) * b, h); } } this.panel(); G.toast(`🌐 房間 ${this.code}　按 <kbd>Y</kbd> 聊天${mode === 'coop' ? '' : '，<kbd>P</kbd> 開國道衝刺賽'}`); if (mode === 'race' && this.net.host) setTimeout(() => this.on && !this.race.on && this.raceKey(), 2600);
   }
   roster() { this.net.send('list', { mode: this.mode, started: this.started, list: [...this.players.values()].map(({ id, name, color, host }) => ({ id, name, color, host: !!host })) }); this.panel(); }
   setList(m) {
@@ -158,9 +159,11 @@ export class Multi {
   }
   dropRival(id) { this.rivals.get(id)?.drop(); this.rivals.delete(id); this.race.leave(id); }
   drop() { this.net.close(); this.on = this.started = false; this.busy = false; for (const id of [...this.rivals.keys()]) this.dropRival(id); this.players.clear(); this.race.stop(); $('chatlog').replaceChildren(); this.closeChat(); this.panel(); }
-  leave() { if (this.on) this.drop(); }
+  leave() { if (this.on) this.drop(); else this.race.stop(); }
   hostGone() { const G = this.G; this.drop(); this.say('房主離線，房間已關閉。', true); if (G.state === 'title') return; if (G.mode === 'escape') G.start('free'); G.toast('🌐 房主離線，房間關閉，已回到自由模式'); }
   // ---------- 收送 ----------
+  /** 依人數決定送出頻率；用累加的時間點排程，計時誤差不會越積越多 */
+  beat() { const now = performance.now(), gap = sendGap(this.players.size); this.sendAt += gap; if (this.sendAt < now) this.sendAt = now + gap; setTimeout(() => this.beat(), this.sendAt - now); this.pulse(); }
   pulse() {
     if (!this.on) return; const G = this.G, P = G.player, now = performance.now(); if (now > (this.pingAt || 0)) { this.pingAt = now + 2000; if (!this.net.host) this.net.send('p', { n: now }); this.side(); if (!this.net.host && !this.net.conns.size && this.bcSeen && now - this.bcSeen > 75000) return this.hostGone(); }
     if (G.state === 'title' || !this.started) return; const v = P.riding ? P.car : null, r = (n) => Math.round(n * 100) / 100; this.net.send('s', { x: r(P.pos.x), y: r(P.pos.y), z: r(P.pos.z), rot: r(P.heading), steer: r(P.steer || 0), spd: r(P.speed), vehType: v ? v.type : null, paint: v ? (typeof v.paint === 'string' ? v.paint : v.color ? '#' + v.color.getHexString() : null) : null, nitro: !!P.nosOn, brake: !!v?.brake, siren: !!v?.siren, wanted: G.wanted.level, onFoot: !v, hp: Math.round(P.hp), carHp: v ? Math.round((v.hp / v.maxHp) * 1000) / 10 : 100, carFire: v?.burn != null, lamp: v?.lampBad || 0, dents: (v?.dents || []).map((q) => q.map(r)) });
@@ -210,8 +213,8 @@ export class Multi {
   log(name, t, color) { const p = document.createElement('p'), b = document.createElement('b'); b.textContent = name ? `${name}：` : '🌐 '; if (color) b.style.color = color; p.append(b, t); $('chatlog').append(p); while ($('chatlog').children.length > 6) $('chatlog').firstChild.remove(); setTimeout(() => (p.style.opacity = 0), 11000); setTimeout(() => p.remove(), 11800); }
   // ---------- 畫面 ----------
   side() {
-    $('rping').textContent = this.net.host ? `房主・${this.players.size} 人` : `${Math.round(this.rtt)} ms`; $('racebtn').hidden = this.G.mode === 'escape';
-    $('rlist').replaceChildren(...[...this.players.values()].map((p) => { const d = document.createElement('div'), i = document.createElement('i'), n = document.createElement('span'), s = document.createElement('small'), r = this.rivals.get(p.id), me = p.id === this.net.id; i.style.background = p.color; n.textContent = p.name; const w = me ? this.G.wanted.level : r?.s?.wanted || 0; s.textContent = me ? '你' : !r?.s ? '準備中' : `${w ? '★'.repeat(w) + ' ' : ''}${r.s.foot ? '步行' : Math.round(Math.abs(r.s.spd) * 3) + ' km/h'}`; d.append(i, n, s); return d; }));
+    $('rping').innerHTML = this.net.host ? `房主<span class="u">・${this.players.size} 人</span>` : `${Math.round(this.rtt)} ms`; $('racebtn').hidden = this.G.mode === 'escape';
+    $('rlist').replaceChildren(...[...this.players.values()].map((p) => { const d = document.createElement('div'), i = document.createElement('i'), n = document.createElement('span'), s = document.createElement('small'), r = this.rivals.get(p.id), me = p.id === this.net.id; i.style.background = p.color; n.textContent = p.name; const w = me ? this.G.wanted.level : r?.s?.wanted || 0; s.innerHTML = me ? '你' : !r?.s ? '準備中' : `${w ? `<b>★${w}</b> ` : ''}${r.s.foot ? '步行' : Math.round(Math.abs(r.s.spd) * 3) + '<span class="u"> km/h</span>'}`; d.append(i, n, s); return d; }));
   }
   marks() { return [...this.rivals.values()].filter((r) => r.s && performance.now() - r.seen < 9000).map((r) => ({ x: r.x, z: r.z, name: r.name, color: r.color })); }
   update(real, dt, play) { for (const r of this.rivals.values()) r.update(real); this.race.update(); if (this.G.p2) this.split(real, dt, play); }

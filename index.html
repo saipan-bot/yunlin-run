@@ -9,14 +9,14 @@
 <meta property="og:type" content="website">
 <meta property="og:locale" content="zh_TW">
 <meta property="og:title" content="逃離雲林：西螺 × 虎尾">
-<meta property="og:description" content="雙城開放地圖、國道一號、2～4 人連線與雙人分割畫面、三種逃亡結局。5 分 30 秒內逃離雲林，或在自由模式走訪 17 座地標。">
+<meta property="og:description" content="雙城開放地圖、國道一號、2～6 人連線與雙人分割畫面、三種逃亡結局。5 分 30 秒內逃離雲林，或在自由模式走訪 17 座地標。">
 <meta property="og:url" content="https://saipan-bot.github.io/yunlin-run/">
 <meta property="og:image" content="https://saipan-bot.github.io/yunlin-run/og.jpg">
 <meta property="og:image:alt" content="《逃離雲林：西螺 × 虎尾》3D 雙城海報：夕陽下的西螺大橋、虎尾鐵橋、虎尾糖廠煙囪，以及跑車與巡守警車">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://saipan-bot.github.io/yunlin-run/og.jpg">
 <meta name="twitter:title" content="逃離雲林：西螺 × 虎尾">
-<meta name="twitter:description" content="雙城開放地圖、國道一號、2～4 人連線與雙人分割畫面、三種逃亡結局。打開網頁就能玩。">
+<meta name="twitter:description" content="雙城開放地圖、國道一號、2～6 人連線與雙人分割畫面、三種逃亡結局。打開網頁就能玩。">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><defs><linearGradient id='g' x2='0' y2='1'><stop stop-color='%23ff4fb4'/><stop offset='1' stop-color='%23ff9a4d'/></linearGradient></defs><rect width='32' height='32' rx='7' fill='%232a0f3d'/><path d='M3 22h26M4 22l6-11 6 11 6-11 6 11M10 11h12' stroke='url(%23g)' stroke-width='2.6' fill='none' stroke-linejoin='round'/></svg>">
 <!--IMPORTMAP--><script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/"}}</script><!--/IMPORTMAP-->
 <!--CSS--><link rel="stylesheet" href="./style.css"><!--/CSS-->
@@ -68,7 +68,7 @@
 
 <!-- 多人連線：房間、聊天、競速名次 -->
 <section id="lobby" role="dialog" aria-modal="true" aria-label="線上連線"><div class="card">
-  <h2>🌐 線上連線（2～4 人）</h2>
+  <h2>🌐 線上連線（2～6 人）</h2>
   <div id="lform">
     <label>暱稱<input id="lname" maxlength="12" autocomplete="off" spellcheck="false"></label>
     <div class="lmodes" role="radiogroup" aria-label="玩法"><button data-m="free" class="on">🌆 自由同樂</button><button data-m="race">🏁 國道極速衝刺賽</button><button data-m="coop">🤝 雙城合作逃離</button></div>
@@ -76,7 +76,7 @@
     <div class="lrow"><input id="lcode" maxlength="7" placeholder="輸入房號，例如 YL-4829" autocomplete="off" spellcheck="false" aria-label="房號"><button id="ljoin">加入</button></div>
   </div>
   <div id="lroom" hidden>
-    <div class="lcodebox"><small>房號</small><b id="lshow">YL-0000</b><button id="lcopy">📋 複製邀請連結</button></div>
+    <div class="lcodebox"><small>房號　<span id="lcount"></span></small><b id="lshow">YL-0000</b><button id="lcopy">📋 複製邀請連結</button></div>
     <ul id="lplayers"></ul>
     <div class="lrow"><button id="lgo" class="go">開始遊戲</button><button id="lleave">離開房間</button></div>
   </div>
@@ -84,7 +84,7 @@
   <p class="lnote">跨裝置連線會用到公開的第三方配對服務，連上後由玩家之間直接傳送暱稱、位置與聊天。請勿輸入真實姓名或個人資料。</p>
   <button id="lclose">關閉</button>
 </div></section>
-<section id="room" class="hud" hidden><b id="rcode"></b><span id="rping"></span><div id="rlist"></div><button id="racebtn" title="發起國道衝刺賽（P）">🏁 國道衝刺賽</button></section>
+<section id="room" class="hud" hidden><b id="rcode"></b><span id="rping"></span><div id="rlist"></div><button id="racebtn" title="發起國道衝刺賽（P）">🏁<span class="u"> 國道衝刺賽</span></button></section>
 <section id="chat" class="hud" hidden><div id="chatlog" aria-live="polite"></div><form id="chatform" hidden><div id="quick"></div><input id="chatin" maxlength="60" placeholder="輸入訊息，Enter 送出" autocomplete="off" aria-label="聊天訊息"></form><button id="chatbtn" title="聊天（Y）">💬</button></section>
 <section id="race" class="hud" hidden><h3></h3><ol></ol></section><div id="count" aria-live="assertive"></div>
 <section id="split" hidden aria-label="雙人分割畫面"><div class="half p1"></div><div class="half p2"></div><button id="sprace">🏁 國道衝刺賽（P）</button><button id="spmenu">☰ 選單（Esc）</button></section>
@@ -107,7 +107,7 @@
   <h2>西螺 <i>×</i> 虎尾</h2>
   <p>北邊大橋封了，南邊末班車快開了，里長在找你們兩個。<br>阿傑在西螺，小涵在虎尾，挑一條路逃出去，國道也行。</p>
   <div id="loading"><div id="track"><div id="bar"></div></div><div id="loadmsg">準備中…</div></div>
-  <div id="ready" hidden><div id="modes"><button id="startE" class="mode">🌴 逃離雲林：雙城主線<small>5 分 30 秒、三條路線、三種結局</small></button><button id="start" class="mode">🌆 西螺 × 虎尾 自由模式<small>不限時，搶車、飆車、逛 17 座地標</small></button><button id="online" class="mode alt">🌐 線上連線（2～4 人）<small>開房間邀朋友，自由同樂、競速、合作逃離</small></button><button id="twop" class="mode alt">🎮 雙人分割畫面（同機 2P）<small>同一台電腦、一左一右，西螺交流道出發</small></button></div><button id="tset">⚙️ 遊戲設定<small>畫質、幀數、聲音、操作</small></button><div id="resume"></div><button id="restart" hidden>清除巡禮進度與現金，重新開始自由模式</button></div>
+  <div id="ready" hidden><div id="modes"><button id="startE" class="mode">🌴 逃離雲林：雙城主線<small>5 分 30 秒、三條路線、三種結局</small></button><button id="start" class="mode">🌆 西螺 × 虎尾 自由模式<small>不限時，搶車、飆車、逛 17 座地標</small></button><button id="online" class="mode alt">🌐 線上連線（2～6 人）<small>開房間邀朋友，自由同樂、競速、合作逃離</small></button><button id="twop" class="mode alt">🎮 雙人分割畫面（同機 2P）<small>同一台電腦、一左一右，西螺交流道出發</small></button></div><button id="tset">⚙️ 遊戲設定<small>畫質、幀數、聲音、操作</small></button><div id="resume"></div><button id="restart" hidden>清除巡禮進度與現金，重新開始自由模式</button></div>
   <div id="error" hidden></div>
 </div><div id="credit">街道與地標位置取自 © OpenStreetMap 貢獻者的西螺鎮與虎尾鎮地圖資料。原創惡搞作品，人物與情節均為虛構。</div></section>
 <noscript>請開啟 JavaScript 才能遊玩。</noscript>
