@@ -35,7 +35,7 @@ export class Player {
   hurt(d) { const a = Math.min(this.armor, d * 0.7); this.armor -= a; this.hp = Math.max(0, this.hp - (d - a)); this.shake = Math.min(1, this.shake + 0.35 + d / 40); return this.hp <= 0; }
   shove(nx, nz, m) { const old = this.pos.clone(); this.pos.x += nx * m; this.pos.z += nz * m; this.constrain(old); }
   enter(v) { if (this.riding && this.car) this.leaveCar(); this.car = v; v.driver = this; v.ai = false; v.used = true; this.riding = true; this.pos.copy(v.pos); this.heading = this.heading0 = this.vh = v.h; this.speed = clamp(v.speed || 0, 0, onFreeway(v.x, v.z) ? 45 : 12); this.deck = this.deckAt(this.pos); this.onBridge = !!this.deck; this.dist = v.T.cam; this.yaw = 0; this.drift = 0; this.sync(0); return v; }
-  leaveCar() { const v = this.car; v.driver = null; v.speed = 0; v.brake = 0; v.beams = false; v.body.rotation.set(0, 0, v.T.car ? 0 : 0.1); this.nosOn = false; return v; }
+  leaveCar() { const v = this.car; v.driver = null; v.speed = 0; v.brake = 0; v.beams = false; v.body.rotation.set(v.tiltX, 0, (v.T.car ? 0 : 0.1) + v.tiltZ); this.nosOn = false; return v; }
   exit() {
     const v = this.leaveCar(), old = this.pos.clone(), w = v.T.car ? 1.75 : 1.1; this.riding = false; this.speed = 0; this.drift = 0; let best = null; for (const s of [1, -1]) { this.pos.copy(old); this.pos.x += Math.cos(this.heading) * w * s; this.pos.z -= Math.sin(this.heading) * w * s; const hit = this.constrain(old), d = Math.hypot(this.pos.x - old.x, this.pos.z - old.z); if (!best || d > best.d + 0.2) best = { d, p: this.pos.clone() }; if (!hit) break; }
     this.pos.copy(best.p); this.dist = 6; return v;
@@ -52,12 +52,12 @@ export class Player {
     this.free = onFreeway(this.pos.x, this.pos.z, 0.5) && this.pos.y > -1 && this.pos.y < 3; this.throttle = f > 0; this.shake = Math.max(0, this.shake - dt * 1.7); const old = this.pos.clone(); this.bumpCool -= dt; this.idle += dt;
     if (this.riding) this.drive(dt, f, s, run, brake); else this.walk(dt, f, s, run);
     const before = this.pos.clone(), hit = this.constrain(old);
-    if (hit) { const push = Math.hypot(this.pos.x - before.x, this.pos.z - before.z); if (this.riding && push > 0.01) { const into = Math.abs(hit[0] * Math.sin(this.heading) + hit[1] * Math.cos(this.heading)); if (into > 0.45 && Math.abs(this.speed) > 7 && this.bumpCool < 0) { this.events.bump?.(Math.abs(this.speed), this.struck, this.struckCar); this.bumpCool = 0.5; } this.speed *= 1 - Math.min(0.95, into * into * 9 * dt + (into > 0.8 ? 0.12 : 0)); } }
+    if (hit) { const push = Math.hypot(this.pos.x - before.x, this.pos.z - before.z); if (this.riding && push > 0.01) { this.events.crash?.(hit, this.struck, this.struckCar, this.struckAgent); const into = Math.abs(hit[0] * Math.sin(this.heading) + hit[1] * Math.cos(this.heading)); if (into > 0.45 && Math.abs(this.speed) > 7 && this.bumpCool < 0) { this.events.bump?.(Math.abs(this.speed), this.struck, this.struckCar); this.bumpCool = 0.5; } this.speed *= 1 - Math.min(0.95, into * into * 9 * dt + (into > 0.8 ? 0.12 : 0)); } }
     this.moved = Math.hypot(this.pos.x - old.x, this.pos.z - old.z); this.sync(dt);
   }
   drive(dt, f, s, run, brake) {
-    const T = this.car.T, v = this.speed; if (T.nos) { this.nosOn = run && f > 0 && !this.nosLock && this.nitro > 0; this.nitro = clamp(this.nitro + (this.nosOn ? -24 : this.tune > 1 ? 15 : 10) * dt, 0, 100); if (this.nitro <= 0) this.nosLock = true; else if (this.nitro > 14) this.nosLock = false; } else this.nosOn = false;
-    const boost = T.nos ? this.nosOn : run, max = this.free ? Math.min(VMAX, (boost ? T.frun : T.fcruise) * this.tune) : (boost ? T.run : T.cruise) * this.tune, a0 = Math.abs(v), slide = T.car && brake && a0 > 7 && (s || Math.abs(this.drift) > 0.12);
+    if (this.car.burn != null) f = this.speed > 0.5 ? Math.min(0, f) : 0; const T = this.car.T, v = this.speed; if (T.nos) { this.nosOn = run && f > 0 && !this.nosLock && !this.car.noNos && this.nitro > 0; this.nitro = clamp(this.nitro + (this.nosOn ? -24 : this.tune > 1 ? 15 : 10) * dt, 0, 100); if (this.nitro <= 0) this.nosLock = true; else if (this.nitro > 14) this.nosLock = false; } else this.nosOn = false;
+    const boost = T.nos ? this.nosOn : run, max = (this.free ? Math.min(VMAX, (boost ? T.frun : T.fcruise) * this.tune) : (boost ? T.run : T.cruise) * this.tune) * (this.car.slow || 1), a0 = Math.abs(v), slide = T.car && brake && a0 > 7 && (s || Math.abs(this.drift) > 0.12);
     if (slide) this.speed = v - Math.sign(v) * (f > 0 ? 3.2 : 9) * dt; else if (brake) this.speed = v > 0 ? Math.max(0, v - 34 * dt) : Math.min(0, v + 34 * dt);
     else if (f > 0) this.speed = v < 0 ? v + 26 * dt : v < max ? Math.min(max, v + (boost ? T.push : T.acc) * (1 - v / (max * 1.35)) * dt) : damp(v, max, 1.4, dt);
     else if (f < 0) this.speed = v > 0.3 ? v - (T.car ? 28 : 22) * dt : Math.max(T.car ? -9 : -5, v - (T.car ? 12 : 7) * dt);
@@ -78,7 +78,7 @@ export class Player {
   }
   /** 橋面、河岸、建物與世界邊界 */
   constrain(old) {
-    const p = this.pos, T = this.riding ? this.car.T : null, r = T ? T.r : 0.35, B = (this.onBridge && this.deck) || BRIDGES.find((b) => { const c = bridgeCoord(p.x, p.z, b); return c.s > -3 && c.s < b.length + 3 && Math.abs(c.t) < 8; }) || BRIDGE, L = B.length, side = B.halfWidth + 2.4; let hit = null; this.struck = this.struckCar = null;
+    const p = this.pos, T = this.riding ? this.car.T : null, r = T ? T.r : 0.35, B = (this.onBridge && this.deck) || BRIDGES.find((b) => { const c = bridgeCoord(p.x, p.z, b); return c.s > -3 && c.s < b.length + 3 && Math.abs(c.t) < 8; }) || BRIDGE, L = B.length, side = B.halfWidth + 2.4; let hit = null; this.struck = this.struckCar = this.struckAgent = null;
     const c0 = bridgeCoord(old.x, old.z, B); let c = bridgeCoord(p.x, p.z, B); const lim = B.halfWidth - r;
     const set = (s, t) => { [p.x, p.z] = bridgePoint(s, t, B); c = { s, t }; };
     if (this.onBridge) {
@@ -97,12 +97,12 @@ export class Player {
         if (p.x < BOUNDS.minX) { p.x = BOUNDS.minX; hit = [1, 0]; } if (p.x > BOUNDS.maxX) { p.x = BOUNDS.maxX; hit = [-1, 0]; } if (p.z > BOUNDS.maxZ) { p.z = BOUNDS.maxZ; hit = [0, -1]; }
       }
       const low = p.y < -1.5; const skip = low ? (b) => b.h < 0 && !b.under : (b) => b.under; for (const f of T?.heavy ? [5.2, 2.6, 0, -2.6, -5.2] : T?.half ? [T.half, -T.half] : [0]) { const q = { x: p.x + Math.sin(this.heading) * f, z: p.z + Math.cos(this.heading) * f, y: p.y }, x = q.x, z = q.z, h = this.world.colliders.resolve(q, r, skip); if (h) { p.x += q.x - x; p.z += q.z - z; hit = h; this.struck = 'wall'; } }
-      const tr = this.world.traffic; if (tr) { tr.struck = null; const v = tr.block(p, r); if (v) { hit = v; this.struck = tr.struck; } }
-      const fw = this.world.freeway; if (fw && p.x > 330) { const v = this.along(T, r, (q) => fw.block(q, r)); if (v) { hit = v; this.struck = fw.struck; } }
+      const tr = this.world.traffic; if (tr) { tr.struck = null; const v = tr.block(p, r); if (v) { hit = v; this.struck = tr.struck; this.struckAgent = tr.hitA; } }
+      const fw = this.world.freeway; if (fw && p.x > 330) { let w = null, ag = null; const v = this.along(T, r, (q) => { const n = fw.block(q, r); if (n) { w = fw.struck; ag = fw.hitA; } return n; }); if (v) { hit = v; this.struck = w; this.struckAgent = ag; } }
     }
     const fl = this.world.traffic?.fleet; if (fl) { const px = p.x, pz = p.z; let who = null; const v = this.along(T, r, (q) => { const n = fl.block(q, r, this.riding ? this.car : null); if (n) who = fl.struck; return n; }); if (v) { hit = v;
       if (T?.heavy && !who.T.heavy && !who.ghost && !who.driver) { const mx = p.x - px, mz = p.z - pz, k = 1.1; who.x -= mx * k; who.z -= mz * k; who.place(who.x, who.z, who.h, who.pos.y); p.x = px; p.z = pz; if (who.ai) { who.daze = 2.4; who.speed = 0; if (who.mode === 'block' || who.mode === 'hold') who.mode = 'chase'; } hit = null; if (this.bumpCool < 0 && Math.abs(this.speed) > 6) { this.bumpCool = 0.5; this.events.smash?.(who); } } // 大貨車直接把路障警車撞開
-      this.struck = who.ghost || who.driver ? 'rival' : who.ai ? 'police' : 'parked'; this.struckCar = who; if (this.onBridge)this.struckCar = fl.struck; if (this.onBridge) { const b = bridgeCoord(p.x, p.z, B); if (Math.abs(b.t) > lim) set(b.s, Math.sign(b.t) * lim); } } }
+      this.struck = who.ghost || who.driver ? 'rival' : who.ai ? 'police' : 'parked'; this.struckCar = who; this.struckAgent = null; if (this.onBridge) { const b = bridgeCoord(p.x, p.z, B); if (Math.abs(b.t) > lim) set(b.s, Math.sign(b.t) * lim); } } }
     if (!this.onBridge) this.deck = null; return hit;
   }
   /** 長車身逐點檢查碰撞（fn 會直接推動傳入的點） */
@@ -110,7 +110,7 @@ export class Player {
   sync(dt) {
     const p = this.pos, ty = this.onBridge ? 0.08 : heightAt(p.x, p.z, p.y) + (p.y > -0.5 ? 0.05 : 0.02); p.y = dt ? damp(p.y, ty, 16, dt) : ty;
     if (this.riding) {
-      const c = this.car, sl = this.onBridge ? 0 : (heightAt(p.x - Math.sin(this.heading), p.z - Math.cos(this.heading), p.y) - heightAt(p.x + Math.sin(this.heading), p.z + Math.cos(this.heading), p.y)) / 2; this.pitch = dt ? damp(this.pitch, Math.atan(sl), 9, dt) : 0; c.place(p.x, p.z, this.heading, p.y); c.speed = this.speed; c.body.rotation.set(this.pitch + (this.dive || 0), 0, this.lean); c.roll(this.speed * dt, this.steer * 0.42 - this.drift * 0.5);
+      const c = this.car, sl = this.onBridge ? 0 : (heightAt(p.x - Math.sin(this.heading), p.z - Math.cos(this.heading), p.y) - heightAt(p.x + Math.sin(this.heading), p.z + Math.cos(this.heading), p.y)) / 2; this.pitch = dt ? damp(this.pitch, Math.atan(sl), 9, dt) : 0; c.place(p.x, p.z, this.heading, p.y); c.speed = this.speed; c.body.rotation.set(this.pitch + (this.dive || 0) + c.tiltX, 0, this.lean + c.tiltZ); c.roll(this.speed * dt, this.steer * 0.42 - this.drift * 0.5);
     } else {
       const w = this.walker; w.position.copy(p); w.rotation.y = this.heading; const a = Math.sin(this.walkT) * Math.min(1, this.speed / 3) * 0.65, [l1, l2, a1, a2] = w.userData.limbs; l1.rotation.x = a; l2.rotation.x = -a; a1.rotation.x = -a * 0.8; a2.rotation.x = a * 0.8; w.position.y += Math.abs(Math.cos(this.walkT)) * 0.035 * Math.min(1, this.speed / 3);
     }

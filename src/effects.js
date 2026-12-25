@@ -21,6 +21,30 @@ export class Smoke {
   }
 }
 
+/** 車損煙火：每顆粒子有自己的顏色；fire 為 true 時依壽命由亮黃轉橘紅 */
+const PV = 'attribute vec4 c; attribute float s; varying vec4 vc; varying float vd; void main(){ vc=c; vec4 m=modelViewMatrix*vec4(position,1.0); vd=-m.z; gl_PointSize=min(640.0, s*620.0/max(0.8,-m.z)); gl_Position=projectionMatrix*m; }';
+const PF = `varying vec4 vc; varying float vd; uniform float add; void main(){ vec2 q=gl_PointCoord-0.5; float d=length(q)*2.0; float k=smoothstep(1.0,0.12,d)*(0.8+0.2*sin(q.x*15.0+q.y*12.0)); float al=k*vc.a*smoothstep(0.5,2.6,vd); if(al<0.004) discard; gl_FragColor=vec4(vc.rgb*(0.88+0.24*(0.5-q.y)),al);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  gl_FragColor.rgb*=gl_FragColor.a; gl_FragColor.a*=1.0-add*0.25;
+}`;
+const HOT = [new THREE.Color(0.42, 0.035, 0.004), new THREE.Color(1.2, 0.27, 0.025), new THREE.Color(1.6, 0.68, 0.09)];
+export class Plume {
+  constructor(scene, n, fire) {
+    this.n = n; this.i = 0; this.hot = fire; this.live = 0; this.d = Array.from({ length: n }, () => ({ life: 0 })); this.p = new Float32Array(n * 3).fill(-999); this.c = new Float32Array(n * 4); this.s = new Float32Array(n); const g = (this.geo = new THREE.BufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(this.p, 3)); g.setAttribute('c', new THREE.BufferAttribute(this.c, 4)); g.setAttribute('s', new THREE.BufferAttribute(this.s, 1));
+    this.mat = new THREE.ShaderMaterial({ uniforms: { add: { value: fire ? 1 : 0 } }, vertexShader: PV, fragmentShader: PF, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }); this.mesh = new THREE.Points(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = fire ? 10 : 9; scene.add(this.mesh);
+  }
+  emit(x, y, z, vx, vy, vz, size, life, alpha, grow, grav = 0, col = null) { if (grav && grav.isColor) { col = grav; grav = 0; } const q = this.d[this.i]; this.i = (this.i + 1) % this.n; Object.assign(q, { x, y, z, vx, vy, vz, size, life, max: life, alpha, grow, grav, r: col ? col.r : 1, g: col ? col.g : 1, b: col ? col.b : 1 }); }
+  clear() { for (const q of this.d) q.life = 0; this.p.fill(-999); this.mesh.visible = false; this.live = 0; }
+  update(dt, lum) {
+    let any = 0; const k = Math.exp(-dt * 1.5), ky = Math.exp(-dt * 0.8), c = this.c, h = HOT; this.d.forEach((q, i) => {
+      if (q.life <= 0) return; q.life -= dt; const j = i * 4; if (q.life <= 0) { this.p[i * 3 + 1] = -999; c[j + 3] = 0; return; } any++; q.vx *= k; q.vz *= k; q.vy = q.vy * ky - q.grav * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.size = Math.max(0.03, q.size + q.grow * dt); const u = q.life / q.max; this.p[i * 3] = q.x; this.p[i * 3 + 1] = q.y; this.p[i * 3 + 2] = q.z; this.s[i] = q.size;
+      if (this.hot) { const m = u > 0.5 ? (u - 0.5) * 2 : u * 2, a = u > 0.5 ? h[1] : h[0], b = u > 0.5 ? h[2] : h[1]; c[j] = a.r + (b.r - a.r) * m; c[j + 1] = a.g + (b.g - a.g) * m; c[j + 2] = a.b + (b.b - a.b) * m; c[j + 3] = q.alpha * Math.min(1, u * 1.8); } else { c[j] = q.r * lum; c[j + 1] = q.g * lum; c[j + 2] = q.b * lum; c[j + 3] = q.alpha * u * Math.min(1, (1 - u) * 9); }
+    });
+    if (any || this.live) for (const a in this.geo.attributes) this.geo.attributes[a].needsUpdate = true; this.live = any; this.mesh.visible = any > 0;
+  }
+}
+
 /** 胎痕：環狀緩衝的長條四邊形，約 28 秒後淡掉 */
 export class Skids {
   constructor(scene, n = 1500) {

@@ -35,6 +35,11 @@ export class Sound {
   bump() { this.burst(0, 0.2, 0.7, 380); }
   enter() { this.burst(0, 0.14, 0.9, 420); this.tone(120, 0.12, 0.3, 0.14, 'sawtooth', 210); }
   crash(k = 1) { this.burst(0, 0.35, 0.9 * k, 700); this.burst(0.03, 0.22, 0.5 * k, 3200); this.tone(90, 0, 0.2, 0.3 * k, 'sine', 45); }
+  /** 車輛爆炸：低頻轟隆＋碎片 */
+  boom(k = 1) { this.burst(0, 1.7, 1.5 * k, 240); this.burst(0, 0.5, 1.2 * k, 1500); this.burst(0.05, 0.9, 0.7 * k, 5200); this.tone(105, 0, 1.1, 0.6 * k, 'sine', 26); this.tone(62, 0.02, 1.5, 0.45 * k, 'triangle', 24); for (let i = 0; i < 5; i++) this.burst(0.35 + i * 0.13 + Math.random() * 0.1, 0.1, 0.3 * k, 3600); }
+  ignite(k = 1) { if (k > 0) { this.burst(0, 0.7, 0.9 * k, 900); this.tone(180, 0, 0.5, 0.12 * k, 'sawtooth', 60); this.tone(880, 0.1, 0.16, 0.1 * k, 'square'); this.tone(880, 0.36, 0.16, 0.1 * k, 'square'); } }
+  crackle(k = 1) { this.burst(0, 0.05 + Math.random() * 0.06, 0.3 * k, 1200 + Math.random() * 2600); }
+  sputter(bad) { for (let i = 0; i < (bad ? 4 : 2); i++) { this.burst(i * 0.09 + Math.random() * 0.03, 0.07, 0.6, 420); this.tone(74 - i * 5, i * 0.09, 0.08, 0.16, 'square', 40); } }
   star() { [988, 1319].forEach((f, i) => this.tone(f, i * 0.07, 0.16, 0.09, 'square')); this.tone(220, 0, 0.35, 0.12, 'sawtooth', 160); }
   lost() { [784, 659, 523].forEach((f, i) => this.tone(f, i * 0.1, 0.25, 0.08, 'triangle')); }
   cash() { [1319, 1760, 2217].forEach((f, i) => this.tone(f, i * 0.05, 0.22, 0.06, 'triangle')); }

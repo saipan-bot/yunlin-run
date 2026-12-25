@@ -1,6 +1,6 @@
 // 虎尾南城：圓環噴泉、五分車鐵道、虎尾鐵橋、高鐵高架、縣道 145 線景物、保修改裝廠
 import * as THREE from 'three';
-import { Colliders, IRON, NORTH_END, RAIL, SOUTH_START, bridgePoint, heightAt, rng } from './geo.js';
+import { PARK, Colliders, IRON, NORTH_END, RAIL, SOUTH_START, bridgePoint, heightAt, rng } from './geo.js';
 import * as T from './textures.js';
 import { Kit, M } from './meshkit.js';
 import { signMaterial } from './fallbacks.js';
@@ -9,7 +9,7 @@ import { Ribbon } from './ribbon.js';
 
 export const VIADUCT_X = -359; // 高鐵高架橋（南北向）
 /** 不能蓋街屋、種樹的地方：[x0,z0,x1,z1] 或圓形 [x,z,r] */
-export const SOUTH_RESERVED = [[144.3, 660, 19], [-51, 696, 8], [-73, 736, 7], [98, 1015, 17], [128, 999, 22], [-324, 470, 22], [-342, 470, 28], [VIADUCT_X - 7, 200, VIADUCT_X + 7, 830], ...SHOPS.flatMap((s) => [[...s.pos, 11], [...s.ring, 8]]), [115, 1086, 14]];
+export const SOUTH_RESERVED = [[PARK.x0, PARK.z0, PARK.x1, PARK.z1], [144.3, 660, 19], [-51, 696, 8], [-73, 736, 7], [98, 1015, 17], [128, 999, 22], [-324, 470, 22], [-342, 470, 28], [VIADUCT_X - 7, 200, VIADUCT_X + 7, 830], ...SHOPS.flatMap((s) => [[...s.pos, 11], [...s.ring, 8]]), [115, 1086, 14]];
 
 const mat4 = (x, y, z, rot = 0, s = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rot), new THREE.Vector3(s, s, s));
 const tube = (c, i = 2) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: i, roughness: 0.3 });
@@ -134,16 +134,16 @@ export function buildHuwei(W) {
     const free = (x, z, p = 0.6) => { if (colliders.inside(x, z, 0, p)) return false; const n = map.nearest(x, z, 9); return !n || n.dist > n.seg.road.hw + 0.5; };
     const k = new Kit(), key = {}; k.cyl(key, '#b8b3a6', 0.13, 0.19, 8.6, 0, 4.3, 0, 8); for (const y of [7.5, 8.2]) k.box(key, '#7a7d7e', 2.3, 0.12, 0.12, 0, y, 0); for (const y of [7.5, 8.2]) for (const x of [-1, 0, 1]) k.cyl(key, '#e8ece8', 0.07, 0.09, 0.22, x, y + 0.17, 0, 6); k.cyl(key, '#9aa39f', 0.28, 0.28, 0.85, 0.42, 6.5, 0, 10);
     for (let i = 0; i < 4; i++) k.cyl(key, i % 2 ? '#1c1c1c' : '#f0c21c', 0.2, 0.2, 0.32, 0, 0.5 + i * 0.32, 0, 8);
-    const poles = [], wire = [], roads = map.roads.filter((r) => r.highway || r.name === '溪南堤防路' || (r.city && /^(林森路二段|復興路|文化路|光復路)$/.test(r.name)));
+    const poles = [], wire = [], roads = map.roads.filter((r) => r.highway || r.name === '溪南堤防路' || /^(清雲路|吳厝街)/.test(r.name) || (r.city && /^(林森路二段|復興路|文化路|光復路)$/.test(r.name)));
     for (const r of roads) { const tr = new Track(r.pts); let prev = null; for (let s = 6; s < tr.length; s += 23) { const p = tr.at(s), o = r.hw + 2.3, x = p.x + p.uz * o, z = p.z - p.ux * o; if (!free(x, z)) { prev = null; continue; } const rot = Math.atan2(p.ux, p.uz); poles.push(mat4(x, 0, z, rot)); colliders.add(Colliders.box(x, z, 0.5, 0.5, 0, 8)).tree = true; const ends = [-1, 0, 1].flatMap((q) => [7.72, 8.42].map((y) => [x + Math.cos(rot) * q, y, z - Math.sin(rot) * q])); if (prev) ends.forEach((e, i) => { const a = prev[i]; let u = a; for (let j = 1; j <= 5; j++) { const t = j / 5, v = [a[0] + (e[0] - a[0]) * t, a[1] + (e[1] - a[1]) * t - 0.75 * 4 * t * (1 - t) * 0.6, a[2] + (e[2] - a[2]) * t]; wire.push(...u, ...v); u = v; } }); prev = ends; } }
     inst(k.geometry(key), M.matte, poles, true); const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3)); add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: '#22252a' }))); W.powerPoles = poles.length;
     // 跨城大路牌（門架式）
     const gantry = (x, z, ux, uz, hw, top, bot, bg = '#0b7a4b') => { const rot = Math.atan2(-ux, -uz), c = new Kit(); for (const q of [-1, 1]) c.cyl(M.metal, '#9aa3a8', 0.16, 0.2, 7.4, q * (hw + 1.5), 3.7, 0, 10); c.box(M.metal, '#9aa3a8', hw * 2 + 3.2, 0.2, 0.2, 0, 7.3, 0); c.box(M.metal, '#9aa3a8', hw * 2 + 3.2, 0.16, 0.16, 0, 6.2, 0); const g = c.build(); g.position.set(x, 0, z); g.rotation.y = rot; add(g); for (const q of [-1, 1]) colliders.add(Colliders.box(x + Math.cos(rot) * q * (hw + 1.5), z - Math.sin(rot) * q * (hw + 1.5), 0.5, 0.5, rot, 7)); sign(top, { bg, fg: '#ffffff' }, hw * 1.9, 1.35, x + Math.sin(rot) * 0.16, 6.75, z + Math.cos(rot) * 0.16, rot, 0.55); if (bot) sign(bot, { bg, fg: '#ffffff' }, hw * 1.9, 1.35, x - Math.sin(rot) * 0.16, 6.75, z - Math.cos(rot) * 0.16, rot + Math.PI, 0.55); };
     const on = (name, x, z, top, bot, bg) => { const n = map.nearest(x, z, 60, (r) => r.name === name); if (!n) return; let { ux, uz } = n; if (uz < 0) { ux = -ux; uz = -uz; } gantry(n.x, n.z, ux, uz, n.seg.road.hw, top, bot, bg); }; // ux,uz 朝南：top 給往南的人看
-    on('縣道145線', -188, 362, '↑ 虎尾 縣道145', '↑ 西螺 西螺大橋'); on('縣道145線', -184, 478, '↑ 虎尾市區 圓環', '↑ 往西螺鎮'); on('縣道145線', 200, 398, '↑ 往虎尾鎮', '↑ 往西螺鎮'); on('縣道145線', 100, 520, '↑ 虎尾市區 糖廠', '↑ 西螺 北上');
+    on('清雲路（雲71線）', -188, 362, '↑ 吳厝 高鐵特區', '↑ 西螺市區 大橋'); on('清雲路（雲71線）', -184, 484, '↑ 虎尾市區 圓環', '↑ 農博公園 西螺'); on('縣道145線', 200, 398, '↑ 往虎尾鎮', '↑ 往西螺鎮'); on('縣道145線', 100, 520, '↑ 虎尾市區 糖廠', '↑ 西螺 北上');
     on('高鐵大道', -320, 400, '↑ 高鐵雲林站', '↑ 西螺', '#8a4a16'); on('中山路', 82, 1005, '↑ 虎尾鐵橋', '↑ 虎尾市區');
     const shield = new Kit(); // 145 路線牌
-    for (const [x, z] of [[-188, 380], [-186, 440], [170, 435], [120, 497]]) { const n = map.nearest(x, z, 60, (r) => r.name === '縣道145線'), o = n.seg.road.hw + 1.5, px = n.x + n.uz * o, pz = n.z - n.ux * o; if (!free(px, pz, 0.3)) continue; shield.cyl(M.metal, '#a8afb3', 0.06, 0.06, 3, px, 1.5, pz, 6); for (const f of [0, Math.PI]) sign('145', { bg: '#ffffff', fg: '#1b1b1b', w: 256, h: 256, size: 118 }, 0.95, 0.95, px + Math.sin(f) * 0.1, 3.1, pz + Math.cos(f) * 0.1, Math.atan2(n.ux, n.uz) + f, 0.5); } if (shield.parts.size) add(shield.build());
+    for (const [x, z] of [[226, 362], [170, 435], [120, 497]]) { const n = map.nearest(x, z, 60, (r) => r.name === '縣道145線'), o = n.seg.road.hw + 1.5, px = n.x + n.uz * o, pz = n.z - n.ux * o; if (!free(px, pz, 0.3)) continue; shield.cyl(M.metal, '#a8afb3', 0.06, 0.06, 3, px, 1.5, pz, 6); for (const f of [0, Math.PI]) sign('145', { bg: '#ffffff', fg: '#1b1b1b', w: 256, h: 256, size: 118 }, 0.95, 0.95, px + Math.sin(f) * 0.1, 3.1, pz + Math.cos(f) * 0.1, Math.atan2(n.ux, n.uz) + f, 0.5); } if (shield.parts.size) add(shield.build());
   }
   function cane() { // 甘蔗：每叢 5 枝帶葉
     const r = rng(9), k = new Kit(), key = {}; for (let i = 0; i < 4; i++) { const a = (i / 4) * 6.28 + r(), d = 0.18 + r() * 0.3; k.cyl(key, i % 2 ? '#7d5a62' : '#8f9a4c', 0.04, 0.05, 1.9, Math.cos(a) * d, 0.95, Math.sin(a) * d, 3, (r() - 0.5) * 0.2, 0, (r() - 0.5) * 0.2); for (let j = 0; j < 2; j++) k.add(new THREE.ConeGeometry(0.1, 1.5, 3), key, j ? '#7fae4a' : '#5f9440', Math.cos(a + j * 2.4) * (d + 0.3), 2.1 + j * 0.25, Math.sin(a + j * 2.4) * (d + 0.3), Math.sin(a + j * 2.4) * 0.65, 0, -Math.cos(a + j * 2.4) * 0.65); }

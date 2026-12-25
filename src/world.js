@@ -8,6 +8,7 @@ import { signMaterial } from './fallbacks.js';
 import { Ribbon } from './ribbon.js';
 import { buildTown, lotClear } from './town.js';
 import { buildHuwei, SOUTH_RESERVED } from './huwei.js';
+import { buildMiddle, paintMiddle, parkTrees } from './middle.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const mat4 = (x, y, z, rot = 0, s = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, rot), typeof s === 'number' ? new THREE.Vector3(s, s, s) : s);
@@ -21,13 +22,13 @@ export class World {
   }
 
   async build(step = async () => {}) {
-    await step('安放西螺與虎尾地標…'); this.forecourt = Colliders.box(-124, 32, 28.6, 14, 0); this.landmarks(); this.plaza(); this.oldStreet(); const south = buildHuwei(this); south.solid();
+    await step('安放西螺與虎尾地標…'); this.forecourt = Colliders.box(-124, 32, 28.6, 14, 0); this.landmarks(); this.plaza(); this.oldStreet(); const south = buildHuwei(this), middle = buildMiddle(this); south.solid(); middle.solid();
     await step('沿真實街道蓋起街屋…');
-    this.reserved = [[-158, -118, -80, -68], [-190, -150, -166, -86], [-72, 78, -30, 106], [84, 260, 116, 292], [-139, 22, -109, 38.4], ...SOUTH_RESERVED];
+    this.reserved = [[-158, -118, -80, -68], [-190, -150, -166, -86], [-72, 78, -30, 106], [84, 260, 116, 292], [-139, 22, -109, 38.4], ...SOUTH_RESERVED, ...this.farmYards];
     this.town = buildTown(this.map, this.colliders, this.reserved); this.root.add(this.town.group);
     await step('鋪設柏油路與老街石板…'); this.roads(); this.junctionList();
     await step('引入濁水溪與虎尾溪…'); this.ground(); this.river();
-    await step('架起西螺大橋…'); this.bridge(); this.northShore(); await step('沿真實 S 彎鋪上國道一號…'); this.freeway = new Freeway(this); await step('鋪設縣道 145 線與五分車鐵道…'); south.build();
+    await step('架起西螺大橋…'); this.bridge(); this.northShore(); await step('沿真實 S 彎鋪上國道一號…'); this.freeway = new Freeway(this); await step('鋪設縣道 145 線與五分車鐵道…'); south.build(); middle.build();
     await step('種下甜根子草與行道樹…'); this.grass(); this.neon(); this.trees(); this.fields();
     await step('點亮路燈與燈籠…'); this.streetLamps(); this.freeway.lamps(); this.lamps.push([-124, 6.5, 33], [-124, 5.2, 27.6], [90, 5.5, 277]); this.lanterns(); this.labels(); this.mountains();
   }
@@ -155,6 +156,7 @@ export class World {
     band((x) => southBank(x) - 13, (x) => northBank(x) + 13, '#a99c79'); band((x) => southBank(x) - 1, (x) => southBank(x) - 15, '#8a9a5e'); band((x) => northBank(x) + 1, (x) => northBank(x) + 15, '#8a9a5e'); band((x) => southBank(x) + 2.4, (x) => southBank(x) - 0.4, '#c6bfae');
     for (let i = 0; i < 900; i++) { const x = X0 + r() * (X1 - X0), z = southBank(x) - 14 - r() * 46; g.fillStyle = `hsla(${50 + r() * 30},${25 + r() * 14}%,${46 + r() * 20}%,.35)`; g.beginPath(); g.ellipse(X(x), Z(z), 8 + r() * 24, 5 + r() * 12, 0, 0, 7); g.fill(); }
     }
+    if (!city) paintMiddle(g, X, Z, S);
     // 建物腳下陰影
     g.fillStyle = 'rgba(70,62,50,.26)'; for (const b of this.colliders.list) { if (b.z < Z0 - 20 || b.z > Z1 + 20) continue; g.beginPath(); Colliders.corners(b, 0.9).forEach(([x, z]) => g.lineTo(X(x), Z(z))); g.fill(); }
     const map = T.tex(c), grain = T.grain(), mat = new THREE.MeshStandardMaterial({ map, roughness: 0.96 });
@@ -252,6 +254,7 @@ export class World {
     for (let i = 0; i < 900; i++) { const x = -390 + r() * 750, z = -160 + r() * 570; if (z < southBank(x) + 5) continue; const inTown = z > townEdge(x) + 8; if (!inTown && r() < 0.72) continue; put([0, 3, 1, 3, 0][(r() * 5) | 0], x, z, 0.65 + r() * 0.65); }
     for (let i = 0; i < 1150; i++) { const x = -425 + r() * 815, z = 372 + r() * 910; if (riverDepth(x, z) > -5) continue; const wild = z < SOUTH_START; if (wild && r() < 0.8) continue; put([0, 3, 1, 3, 0][(r() * 5) | 0], x, z, 0.65 + r() * 0.65); }
     for (let i = 0; i < 1500; i++) { const x = 388 + r() * 520, z = -230 + r() * 1530; if (z < southBank(x) + 6 || freewayLand(x, z, 3) || riverDepth(x, z) > -6) continue; if (r() < 0.62 && z > 170) continue; put([0, 3, 1, 3, 0][(r() * 5) | 0], x, z, 0.65 + r() * 0.65); }
+    for (const [k, x, z, s] of parkTrees()) { const n = this.map.nearest(x, z, 9); if (!this.colliders.inside(x, z, 0, 0.9) && (!n || n.dist > n.seg.road.hw + 1.2)) lists[k].push([x, 0, z, r() * 6.28, s]); }
     kinds.forEach((geo, i) => { for (const part of [lists[i].filter((p) => p[2] < 200), lists[i].filter((p) => p[2] >= 200 && p[2] < 640), lists[i].filter((p) => p[2] >= 640)]) { const im = new THREE.InstancedMesh(geo, leaf, part.length); part.forEach((p, j) => im.setMatrixAt(j, mat4(p[0], p[1], p[2], p[3], p[4]))); im.castShadow = i !== 3; im.receiveShadow = true; im.computeBoundingSphere(); this.root.add(im); } if (i !== 3) for (const p of lists[i]) if (p[1] === 0) this.colliders.add(Colliders.box(p[0], p[2], 0.6, 0.6, 0, -0.5)).tree = true; });
     this.treeCount = lists.reduce((s, l) => s + l.length, 0);
   }

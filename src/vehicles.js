@@ -4,6 +4,7 @@ import { FREEWAY, fwPos, Colliders, bridgePoint, deckAt, heightAt } from './geo.
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { batch } from './modelLoader.js';
 import { glow } from './textures.js';
+import { HP } from './damage.js';
 
 export const TYPES = {
   scooter: { file: 'player_scooter.glb', name: '台灣小綿羊', icon: '🛵', cruise: 17, run: 27, acc: 10.5, push: 15, turn: 2.35, r: 0.75, half: 0, len: 2.1, cam: 8.2, eye: [1.52, 0.12], noise: 1, fcruise: 24, frun: 30 },
@@ -44,7 +45,7 @@ function template(src) {
 
 export class Vehicle {
   constructor(type, group) {
-    this.type = type; this.T = TYPES[type]; this.group = group; this.body = group.getObjectByName('body0'); this.spins = []; this.axles = []; this.riders = []; this.red = []; this.blue = []; this.x = this.z = this.h = this.speed = 0; this.siren = false; this.ai = false; this.used = false; const own = new Map();
+    this.type = type; this.T = TYPES[type]; this.group = group; this.body = group.getObjectByName('body0'); this.spins = []; this.axles = []; this.riders = []; this.red = []; this.blue = []; this.x = this.z = this.h = this.speed = 0; this.siren = false; this.ai = false; this.used = false; this.hp = this.maxHp = HP[type]; this.tiltX = this.tiltZ = 0; this.skin = this.burn = this.look = null; this.wrecked = false; const own = new Map();
     group.traverse((o) => {
       if (o.name === 'spin') this.spins.push(o); else if (o.name === 'axleF') this.axles.push(o); else if (o.name === 'rider') this.riders.push(o);
       if (o.isMesh && /siren/i.test(o.material.name || '')) { const m = o.material; if (!own.has(m)) { const c = m.clone(); own.set(m, c); (/red/i.test(m.name) ? this.red : this.blue).push(c); } o.material = own.get(m); }
@@ -53,8 +54,11 @@ export class Vehicle {
   }
   get pos() { return this.group.position; }
   place(x, z, h, y) { this.x = x; this.z = z; this.h = h; const deck = deckAt(x, z, 5); this.group.position.set(x, y ?? (deck ? 0.08 : heightAt(x, z, this.group.position.y) + 0.05), z); this.group.rotation.y = h; }
+  /** 拿掉這台車專屬的損壞外觀，還原成原本材質 */
+  bare() { if (!this.skin) return; for (const [o, m, w] of this.skin.list) { o.material = m; w.dispose(); } this.skin = null; }
   /** 換新金屬車漆：找車漆材質，找不到就挑面數最多的車殼 */
   repaint(color) {
+    this.bare();
     const col = new THREE.Color(color), found = [], shell = this.group.getObjectByName('shell') || this.group; let top = null;
     shell.traverse((o) => { if (!o.isMesh || !o.material.color || o === this.under || o.material.transparent) return; const n = o.material.name || ''; if (o.name === 'paint' || /^(car_)?paint|car_white|lacquer|mint/i.test(n)) found.push(o); else if (!/glass|tire|rim|black|dark|trim|light|neon|siren|signal|sign|chrome|well|seat/i.test(n) && !o.material.map) { const c = o.geometry.attributes.position.count; if (!top || c > top.c) top = { c, o }; } });
     if (!found.length && top) found.push(top.o); const hsl = col.getHSL({ h: 0, s: 0, l: 0 });
@@ -90,7 +94,7 @@ export class Fleet {
     }
     this.lamps(v); Object.assign(v, { ai: !!opt.ai, home: !!opt.home, color: opt.color }); v.place(x, z, h); this.scene.add(v.group); if (opt.ghost) { v.ghost = opt.ghost; this.ghosts.push(v); } else this.list.push(v); return v;
   }
-  remove(v) { this.scene.remove(v.group); v.gone = true; v.under?.geometry.dispose(); v.stopM?.dispose(); this.list = this.list.filter((q) => q !== v); this.ghosts = this.ghosts.filter((q) => q !== v); }
+  remove(v) { this.scene.remove(v.group); v.gone = true; v.bare(); v.under?.geometry.dispose(); v.stopM?.dispose(); this.list = this.list.filter((q) => q !== v); this.ghosts = this.ghosts.filter((q) => q !== v); }
   /** 路邊停車格：找離指定點最近的道路，靠右停；被房子擋到就往前後挪 */
   curb(type, x, z) {
     const T = TYPES[type], q = this.map.nearest(x, z, 60, (r) => !r.decorative && !r.bridge && !r.freeway); if (!q) return null;
@@ -112,10 +116,10 @@ export class Fleet {
   }
   /** 可以上車的車：停放中的，或正開過身邊的 */
   reach(P) {
-    const p = P.pos, R = P.riding ? 4.6 : 3.6; let best = null; for (const v of this.list) { if (v.driver || (v.ai && Math.abs(v.speed) > 7)) continue; let d; if (v.T.heavy) { const s = Math.sin(v.h), c = Math.cos(v.h), k = Math.max(-5.4, Math.min(5.4, (p.x - v.x) * s + (p.z - v.z) * c)); d = Math.hypot(p.x - v.x - s * k, p.z - v.z - c * k) - 1.2; } else d = Math.hypot(v.x - p.x, v.z - p.z) - (v.T.car ? 0.7 : 0); if (Math.abs(v.pos.y - p.y) < 2 && d < R && (!best || d < best.d)) best = { d, v }; }
+    const p = P.pos, R = P.riding ? 4.6 : 3.6; let best = null; for (const v of this.list) { if (v.driver || v.wrecked || v.burn != null || (v.ai && Math.abs(v.speed) > 7)) continue; let d; if (v.T.heavy) { const s = Math.sin(v.h), c = Math.cos(v.h), k = Math.max(-5.4, Math.min(5.4, (p.x - v.x) * s + (p.z - v.z) * c)); d = Math.hypot(p.x - v.x - s * k, p.z - v.z - c * k) - 1.2; } else d = Math.hypot(v.x - p.x, v.z - p.z) - (v.T.car ? 0.7 : 0); if (Math.abs(v.pos.y - p.y) < 2 && d < R && (!best || d < best.d)) best = { d, v }; }
     if (best) return best; const b = this.world.freeway?.near(P, R); if (b) return { d: b.d, agent: b, type: b.type }; const a = this.traffic.near(p, R); return a && { d: a.d, agent: a, type: a.g.o.kind === 'car' ? 'sedan' : 'scooter' };
   }
-  hijack(a) { const o = a.fw ? this.world.freeway.take(a) : this.traffic.take(a), v = this.make(o.type, o.x, o.z, o.h, { color: o.type === 'sedan' ? o.color : null }); if (a.fw) v.speed = o.v; return v; }
+  hijack(a) { const o = a.fw ? this.world.freeway.take(a) : this.traffic.take(a), v = this.make(o.type, o.x, o.z, o.h, { color: o.type === 'sedan' ? o.color : null }); if (a.fw) v.speed = o.v; if (a.a.hp) { v.hp = a.a.hp; a.a.hp = undefined; } return v; }
   /** 圓形近似的車對車碰撞；回傳法線並記下撞到誰 */
   block(p, r, self) {
     let hit = null; this.struck = null; for (const v of this.ghosts.length ? [...this.list, ...this.ghosts] : this.list) { const far = v.T.heavy ? 9 : 5; if (v === self || v.off || Math.abs(p.x - v.x) > far || Math.abs(p.z - v.z) > far || Math.abs(p.y - v.pos.y) > 2) continue; const s = Math.sin(v.h), c = Math.cos(v.h); for (const f of v.T.heavy ? [-5.2, -2.6, 0, 2.6, 5.2] : v.T.half ? [-v.T.half, 0, v.T.half] : [0]) { const ex = p.x - v.x - s * f, ez = p.z - v.z - c * f, d = Math.hypot(ex, ez), R = r + v.T.r * 0.92; if (d < R && d > 1e-4) { p.x += (ex / d) * (R - d); p.z += (ez / d) * (R - d); hit = [ex / d, ez / d]; this.struck = v; } } } return hit;
@@ -125,7 +129,7 @@ export class Fleet {
     for (const v of [...this.list, ...this.ghosts]) {
       const d = this.eyes ? Math.min(...this.eyes.map((q) => Math.hypot(v.x - q.x, v.z - q.z))) : Math.hypot(v.x - p.x, v.z - p.z); v.group.visible = d < (v.ghost ? 420 : 210) && !v.off; if (!v.group.visible && !v.home && !v.ai && !v.driver && !v.ghost && d > 230) { this.remove(v); continue; }
       const mine = !!v.driver || !!v.ghost; for (const r of v.riders) r.visible = mine && (v.ghost || v.driver.view !== 1);
-      for (const [set, k] of [[v.red, on], [v.blue, !on]]) for (const m of set) m.emissiveIntensity = v.siren ? (k && blink ? 9 : 0.15) : 0.5;
+      for (const [set, k] of [[v.red, on], [v.blue, !on]]) for (const m of set) m.emissiveIntensity = v.siren ? (k && blink ? 9 : 0.15) : v.wrecked ? 0 : 0.5;
       if (v.under) { const c = v.under.material; if (v.type === 'police') { c.color.set(on ? '#ff1c34' : '#2450ff'); c.opacity = v.siren ? 0.55 + night * 0.35 : 0; } else { c.color.setHSL(0.9 - 0.16 * (0.5 + 0.5 * Math.sin(t * 1.3 + v.x)), 1, 0.55); c.opacity = 0.3 + night * 0.55; } v.under.visible = c.opacity > 0.01 && d < 120; }
       if (v.fire) { const f = v.ghost ? v.ghost.nitro : v.driver?.nosOn; v.fire.visible = !!f; if (f) for (const q of v.fire.children) q.scale.set(1, 1, q.userData.s * (0.8 + Math.random() * 0.6)); }
       const lit = d < 130 && (mine || (v.ai && v.type === 'police')); v.head.visible = lit && night > 0.12; const br = v.brake || 0, ops = (lit ? 0.16 + night * 0.24 : 0) + br * 0.95; v.stopM.opacity = Math.min(1, ops); v.stops.visible = ops > 0.01 && d < 160;

@@ -40,6 +40,7 @@
 <section id="radar" class="hud" aria-label="雷達與狀態">
   <div id="mapwrap"><canvas id="mini" aria-label="雷達小地圖，點一下看雙城地圖"></canvas><button id="north" class="mbtn" title="切換北方朝上／車頭朝上" aria-label="切換北方朝上">N</button><button id="full" class="mbtn" title="雙城地圖（M）" aria-label="雙城地圖">⛶</button></div>
   <div id="bars"><div title="血量"><i id="bhp"></i></div><div title="護甲"><i id="bar2"></i></div><div title="氮氣"><i id="bno"></i></div></div>
+  <div id="carbar" title="車體耐久" hidden><span>🚗 車體</span><div><i id="bcar"></i></div><b id="carpc">100%</b></div>
 </section>
 <section id="dash" class="hud"><div><b id="spd">0</b><small>km/h</small></div><div id="road">西螺</div><div id="mode"></div><div id="gname"></div><button id="radio" title="切換電台（C）">🌴 雲林合成波 80s</button></section>
 <div id="vname" aria-hidden="true"></div><div id="zone" aria-live="polite"></div>
@@ -49,7 +50,7 @@
   <kbd>WASD</kbd><span>開車／走路</span><kbd>F</kbd><span>搶車、換車、下車</span><kbd>Shift</kbd><span>氮氣／加速</span><kbd>Space</kbd><span>甩尾／煞車</span><kbd>H</kbd><span>喇叭／警笛</span><kbd>C</kbd><span>換電台</span><kbd>Q</kbd><span>醬油誘餌</span><kbd>G</kbd><span>切換主角</span><kbd>T</kbd><span>換天空</span><kbd>V</kbd><span>換視角</span><kbd>M</kbd><span>雙城地圖</span><kbd>R</kbd><span>回到路上</span><kbd>P</kbd><span>國道競速</span><kbd>Y</kbd><span>連線聊天</span><kbd class="tour">E</kbd><span class="tour">地標互動</span>
 </section>
 <button id="prompt" class="hud"><kbd id="pkey">F</kbd><span id="ptext"></span></button>
-<div id="sub" aria-live="polite"></div>
+<div id="sub" aria-live="polite"></div><div id="carwarn" role="alert"></div>
 
 <section id="touch" class="hud" aria-label="觸控按鍵">
   <div class="l"><button data-k="KeyA" aria-label="左轉">◀</button><button data-k="KeyD" aria-label="右轉">▶</button></div>

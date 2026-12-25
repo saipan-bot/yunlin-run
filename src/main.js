@@ -21,6 +21,7 @@ import { canvas, tex } from './textures.js';
 import { Locals } from './locals.js';
 import { kmAt } from './freeway.js';
 import { Multi } from './multiplayer.js';
+import { Damage, stageOf } from './damage.js';
 import { Escape, PAY, PRIZE, ROUTES, SIDE_NAME, START, clock } from './escape.js';
 
 const $ = (id) => document.getElementById(id), CASH = 'yunlin.cash', clamp = THREE.MathUtils.clamp, WEB = !!globalThis.__XILUO_WEB;
@@ -45,15 +46,15 @@ class Game {
     this.collectGlow(); progress(0.92, '街坊鄰居與巡守隊出門囉…'); await tick();
     this.world.traffic = this.traffic = new Traffic(this.world, this.map); this.fleet = new Fleet(this.scene, this.world, this.map, this.models, this.traffic);
     this.freeway = this.world.freeway; this.freeway.mount(this.traffic, this.fleet.tpl.truck);
-    this.player = new Player(this.scene, this.camera, this.world, r.domElement); const w2 = walker({ shirt: '#23b5b0', pants: '#2c2f45', pack: '#ffc83d', long: true }); this.scene.add(w2); this.figs = [this.player.walker, w2]; this.hero = 0; this.slots = []; this.player.events = { bump: (v, what, car) => this.bump(v, what, car), step: () => this.sound.step(), smash: (c) => this.smash(c, this.player) };
+    this.player = new Player(this.scene, this.camera, this.world, r.domElement); const w2 = walker({ shirt: '#23b5b0', pants: '#2c2f45', pack: '#ffc83d', long: true }); this.scene.add(w2); this.figs = [this.player.walker, w2]; this.hero = 0; this.slots = []; this.player.events = { bump: (v, what, car) => this.bump(v, what, car), step: () => this.sound.step(), smash: (c) => this.smash(c, this.player), crash: (n, w, c, a) => this.damage.crash(this.player, n, w, c, a) };
     this.view = new MapView(this.map, this.world, this.places); this.mini = new MiniMap(this.view, $('mini'));
     this.missions = new Missions(this.scene, this.world, this.places, this.ui(), this.sound);
     this.locals = new Locals(this.scene, this.world, this.map, this.models, this.sound); this.escape = new Escape(this.scene, this.world, this.models, this.places, this.locals, this.missions.fx, this.sound, this.escapeUI()); this.escape.roadworks(this.map); this.wanted = new Wanted(this);
     this.townMap = new TownMapUI(this.view, $('map'), { player: () => this.player, state: () => this.mapState(), select: (p) => this.mapCard(p), pin: (q) => this.dropPin(q) });
     this.lights = Array.from({ length: 4 }, () => { const l = new THREE.PointLight(0xffc27a, 0, 26, 1.5); this.scene.add(l); return l; });
-    this.smoke = new Smoke(this.scene); this.skids = new Skids(this.scene); this.makeNavRibbon(); this.spawn(); this.bindInput(); this.buildPlaceList(); this.multi = new Multi(this); this.resize(); addEventListener('resize', () => this.resize());
+    this.smoke = new Smoke(this.scene); this.skids = new Skids(this.scene); this.damage = new Damage(this); this.makeNavRibbon(); this.spawn(); this.bindInput(); this.buildPlaceList(); this.multi = new Multi(this); this.resize(); addEventListener('resize', () => this.resize());
     this.syncMute(); this.preview();
-    progress(0.97, '暖車中…'); await tick(); this.step(0.016); r.compile(this.scene, this.camera); r.render(this.scene, this.camera);
+    progress(0.97, '暖車中…'); await tick(); this.step(0.016); const cool = this.damage.warm(); r.compile(this.scene, this.camera); cool(); r.render(this.scene, this.camera);
     progress(1, '準備完成'); $('loading').hidden = true; $('ready').hidden = false; $('startE').focus();
     this.last = performance.now(); r.setAnimationLoop((t) => this.frame(t));
   }
@@ -61,7 +62,7 @@ class Game {
   /** 阿傑從西螺轉運站、小涵從布袋戲館廣場開局，兩人身邊各有一台超跑 */
   spawn() {
     const P = this.player, [x, z, h] = SPAWN2; P.riding = false; P.car = P.last = null; this.wanted?.reset(); this.fleet.reset(this.places, START); this.hero = 0; this.swap = this.fix = null;
-    const car = this.fleet.make('sports', x - Math.cos(h) * 2.2, z + Math.sin(h) * 2.2, h, { home: true }); car.repaint('#12b8c9'); this.slots = [null, { x, z, h, car: null, hp: 100, armor: 0 }]; P.walker = this.figs[0]; this.skids.clear(); this.traffic.fast = true; P.place(...START); P.dist = 7; this.placeBuddy();
+    const car = this.fleet.make('sports', x - Math.cos(h) * 2.2, z + Math.sin(h) * 2.2, h, { home: true }); car.repaint('#12b8c9'); this.slots = [null, { x, z, h, car: null, hp: 100, armor: 0 }]; P.walker = this.figs[0]; this.skids.clear(); this.damage.clear(); this.traffic.fast = true; P.place(...START); P.dist = 7; this.placeBuddy();
   }
   /** 另一位主角留在原地等你 */
   placeBuddy() { const i = 1 - this.hero, s = this.slots[i], g = this.figs[i]; g.position.set(s.x, heightAt(s.x, s.z), s.z); g.rotation.y = s.h; g.visible = true; for (const l of g.userData.limbs) l.rotation.x = 0; $('gname').textContent = `${HEROES[this.hero].icon} ${HEROES[this.hero].name}`; }
@@ -95,9 +96,9 @@ class Game {
   flashRed() { document.body.classList.add('hurt'); clearTimeout(this.redT); this.redT = setTimeout(() => document.body.classList.remove('hurt'), 380); }
   sparks(x, y, z) { const c = new THREE.Color('#ffb84d'); for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28, v = 3 + Math.random() * 7; this.missions.fx.emit(x, y, z, Math.cos(a) * v, 1 + Math.random() * 5, Math.sin(a) * v, c, 0.45, 14); } }
   /** 大貨車撞開警車 */
-  smash(c, P) { this.sound.crash(0.9); this.sparks(c.x, c.pos.y + 0.8, c.z); P.shake = Math.min(1, P.shake + 0.4); if (c.type === 'police') { this.toast('🚛 撞開警車！'); this.wanted.add(1, 'ram', '衝撞巡守警車', 9); } }
+  smash(c, P) { const e = Math.abs(P.speed) * 3; this.damage.hit(c, 14 + e * 0.32, P.pos.x - c.x > 0 ? 0.7 : -0.7, P.pos.z - c.z > 0 ? 0.7 : -0.7, e); this.damage.hit(P.car, 8 + e * 0.12, Math.sin(P.heading), Math.cos(P.heading), e); this.sound.crash(0.9); this.sparks(c.x, c.pos.y + 0.8, c.z); P.shake = Math.min(1, P.shake + 0.4); if (c.type === 'police') { this.toast('🚛 撞開警車！'); this.wanted.add(1, 'ram', '衝撞巡守警車', 9); } }
   bump(v, what, car, P = this.player) {
-    const W = this.wanted, k = Math.min(1, v / 32); if (P.type === 'scooter' && v < 12) this.sound.bump(); else this.sound.crash(0.3 + k * 0.7); this.sparks(P.pos.x + Math.sin(P.heading) * 1.8, P.pos.y + 0.6, P.pos.z + Math.cos(P.heading) * 1.8); if (v > 13) this.hurt(((v - 13) * 0.42 + 2) * (P.car?.T.heavy ? 0.3 : v > 34 ? 0.72 : 1), '路口', P); P.shake = Math.min(1, P.shake + k * 0.7); if (P.shake > 0.5) for (let i = 0; i < 8; i++) this.smoke.emit(P.pos.x + Math.sin(P.heading) * 1.8, P.pos.y + 0.5, P.pos.z + Math.cos(P.heading) * 1.8, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, 0.6, 1.2, 0.3); if (this.state !== 'play') return;
+    const W = this.wanted, k = Math.min(1, v / 32); P.bumpAt = this.time; if (P.type === 'scooter' && v < 12) this.sound.bump(); else this.sound.crash(0.3 + k * 0.7); this.sparks(P.pos.x + Math.sin(P.heading) * 1.8, P.pos.y + 0.6, P.pos.z + Math.cos(P.heading) * 1.8); if (v > 13) this.hurt(((v - 13) * 0.42 + 2) * (P.car?.T.heavy ? 0.3 : v > 34 ? 0.72 : 1), '路口', P); P.shake = Math.min(1, P.shake + k * 0.7); if (P.shake > 0.5) for (let i = 0; i < 8; i++) this.smoke.emit(P.pos.x + Math.sin(P.heading) * 1.8, P.pos.y + 0.5, P.pos.z + Math.cos(P.heading) * 1.8, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, 0.6, 1.2, 0.3); if (this.state !== 'play') return;
     if (what === 'police') { car.daze = 0.8; if (v > 10) W.add(1, 'ram', '衝撞巡守警車', 9); } else if (what === 'car' || what === 'moto' || what === 'truck') { if (v > 9) W.add(0.5, 'hit', '街頭擦撞', 4); } else if (what === 'wall' && this.mode === 'escape' && this.escape.closed) { const c = bridgeCoord(P.pos.x, P.pos.z); if (c.s > -9 && c.s < 0 && Math.abs(c.t) < 6) W.add(1, 'gate', '衝撞大橋封鎖線', 8); }
   }
   /** 國道車流、ETC 門架與測速照相 */
@@ -207,12 +208,23 @@ class Game {
   }
   /** F：上車、換車、搶車、下車；身邊沒車就叫一台小綿羊 */
   ride(P = this.player) {
-    const ck = P === this.player ? 'call' : 'call2'; if (P.riding && Math.abs(P.speed) > 9) return this.toast('先減速才能換車或下車'); const q = this.fleet.reach(P);
+    const ck = P === this.player ? 'call' : 'call2'; if (P.riding && P.car.burn != null) return this.bail(P); if (P.riding && Math.abs(P.speed) > 9) return this.toast('先減速才能換車或下車'); const q = this.fleet.reach(P);
     if (q && !(P.riding && q.v && q.v === P.last)) return this.enter(q.v || this.fleet.hijack(q.agent), false, !!q.agent, P); if (P.riding) { P.last = P.car; P.exit(); this.sound.enter(); return this.toast(`下車步行。再按 <kbd>${P === this.p2 ? 'Enter' : 'F'}</kbd> 可以上附近的車`); }
-    if (P.last && P.last.gone !== true && this.fleet.reach(P)?.v) return this.enter(P.last, false, false, P); if ((this.cool[ck] || 0) > this.time) return this.toast(`附近沒有車，${Math.ceil(this.cool[ck] - this.time)} 秒後可以再叫小綿羊`);
+    if (P.last && P.last.gone !== true && !P.last.wrecked && P.last.burn == null && this.fleet.reach(P)?.v) return this.enter(P.last, false, false, P); if ((this.cool[ck] || 0) > this.time) return this.toast(`附近沒有車，${Math.ceil(this.cool[ck] - this.time)} 秒後可以再叫小綿羊`);
     this.cool[ck] = this.time + 15; const h = P.heading; this.enter(this.fleet.make('scooter', P.pos.x, P.pos.z, h), true, false, P); this.toast('🛵 小綿羊已經騎到你身邊');
   }
+  /** 起火了：不管車速多快都能跳車，跳出去就不會被炸到 */
+  bail(P) { P.last = null; P.exit(); P.shake = Math.min(1, P.shake + 0.25); this.sound.enter(); this.toast(`💨 跳車成功！再按 <kbd>${P === this.p2 ? 'Enter' : 'F'}</kbd> 換一台車`); }
+  /** 車況警告：bad 重損、fire 起火 */
+  carWarn(P, k) { P.warn = { k, until: this.time + (k === 'fire' ? 2.6 : 5) }; if (k === 'bad') this.sound.alert(); }
+  /** 警告橫幅的文字，沒有就回傳空字串 */
+  warnText(P) { const key = P === this.p2 ? 'Enter' : 'F'; if (P.riding && P.car.burn != null) return `🔥 車子起火了！快按 ${key} 跳車！　${Math.max(0, P.car.burn).toFixed(1)}`; if (!P.riding || P.warn?.k !== 'bad' || P.warn.until < this.time || stageOf(P.car) !== 3) return ''; return `⚠️ 車體嚴重受損！快進保修廠／西螺服務區，或按 ${key} 換車`; }
+  /** 耐久條：綠 → 黃 → 橘 → 紅閃 */
+  carBar(P, box, bar, txt) { const v = P.riding ? P.car : null; box.hidden = !v; if (!v) return; const p = Math.ceil((v.hp / v.maxHp) * 100), c = p >= 70 ? 'ok' : p >= 50 ? 'mid' : p >= 35 ? 'low' : 'bad'; if (box.dataset.p === String(p)) return; box.dataset.p = p; box.dataset.s = c; bar.style.width = `${p}%`; if (txt) txt.textContent = `${p}%`; }
+  /** 來不及跳車，被爆炸波及 */
+  blast(P) { if (this.state !== 'play') return; if (this.multi.calm) { P.hurt(0); P.hp = Math.max(25, P.hp - 55); if (!this.p2) this.flashRed(); } else this.hurt(55 / 1.25, '車輛爆炸', P); this.toast('💥 車子爆炸了！下次看到火記得快跳車'); }
   enter(v, quiet, jack, P = this.player) {
+    if (stageOf(v) === 3) this.carWarn(P, 'bad');
     const W = this.wanted, cop = v.type === 'police' && !v.stolen, was = v.ai; P.last = P.riding ? P.car : null; if (was) { v.siren = false; v.mode = null; } P.enter(v); this.sound.enter(); if (!quiet) this.flashName(v);
     if (cop) { v.stolen = true; W.add(2, 'cop', '搶了巡守警車！', 1); this.toast('按 <kbd>H</kbd> 開關警燈與警笛'); } else if (jack) W.add(1, 'jack', '當街搶車', 3); if (!this.tuned && v.type !== 'scooter') { this.tuned = true; const s = STATIONS[this.sound.station]; this.toast(`${s.icon} ${s.name}　按 <kbd>C</kbd> 或點左下角換台`); }
   }
@@ -251,7 +263,7 @@ class Game {
     if (!held) { if (this.state === 'dialog' || this.state === 'end') P.speed *= Math.exp(-dt * (this.state === 'end' ? 1.6 : 4)); P.update(dt, play && !this.multi.frozen); this.fumes(P); } this.multi.update(real, held ? 0 : dt, play); this.smoke.tint(night); this.smoke.update(dt); this.skids.update(t); this.figs[1 - this.hero].visible = Math.hypot(this.buddy.x - P.pos.x, this.buddy.z - P.pos.z) < 260 || this.state === 'swap'; if (this.p2) this.figs[1 - this.hero].visible = !this.p2.riding; if (this.state === 'swap') this.stepSwap(real); if (this.state === 'fix') this.stepFix(dt); else if (play) for (const q of this.drivers()) this.checkShop(q, t);
     this.traffic.update(ldt, t, P.pos, night); this.roadAhead(ldt, t, live); this.missions.update(dt, t, P.pos); this.locals.free = !esc && !W.level;
     this.locals.update(ldt, t, P, this.camera, { hunt: live && E.grace <= 0 && (esc || W.level > 0), vulnerable: E.inv <= 0, greet: !esc && play && !W.level, caught: (l) => this.caught(l), alerted: () => this.sound.alert(), chased: (l) => { this.sound.chase(); this.sub(`<em>${l.K.label}・${l.name}</em>${l.bubble.text}`, 3); if (esc) W.atLeast(1, '鄉親通報，開始追人'); } });
-    E.update(play ? dt : 0, t, P, held && this.state !== 'cut' ? 0 : dt, night); if (!esc && play) E.hitCones(P); W.update(ldt, t, P, live); this.fleet.update(ldt, t, P, night, this.state === 'title' ? this.gateEye : P.pos);
+    E.update(play ? dt : 0, t, P, held && this.state !== 'cut' ? 0 : dt, night); if (!esc && play) E.hitCones(P); W.update(ldt, t, P, live); this.fleet.update(ldt, t, P, night, this.state === 'title' ? this.gateEye : P.pos); this.damage.update(ldt, t, night);
     if (this.state === 'cut') { const c0 = this.cutT; this.cutT += dt; if (c0 < 0.6 && this.cutT >= 0.6) E.unlock(); if (this.cutT > 4) this.endCut(); }
     if (live && esc && E.chase) { if (W.level < 5) { this.relock = (this.relock || 0) + dt; if (this.relock > 20) { this.relock = 0; W.atLeast(5, '行蹤又曝光！五星追捕'); W.lock = true; } } else this.relock = 0; }
     if (live && (esc || W.level)) { const c = this.locals.chasers, d = Math.min(99, ...c.map((l) => l.d ?? 40), ...W.cops.filter((q) => q.mode === 'chase').map((q) => (q.d ?? 90) * 0.8)), k = d < 40 ? clamp(1 - (d - 3) / 32, 0.08, 1) : 0; this.setChase(k); this.sound.heart(dt, k); } else if (!esc && play) this.setChase(0);
@@ -259,7 +271,7 @@ class Game {
     if (play && !esc && !this.pending && !W.level && !this.multi.calm) { const m = this.missions.target; this.stopT = m && Math.abs(P.speed) < 3 && placeDist(m, P.pos) < m.radius ? (this.stopT || 0) + dt : 0; if (this.stopT > 0.7) { this.stopT = 0; this.missions.interact(m); } } // 到點停下就自動打卡，也可以按 E
     const cut = this.state === 'cut' && this.cutT < 4; if (this.state === 'title') this.titleCam(t); else if (cut) this.cutCam(); else if (this.state !== 'swap') P.updateCamera(real); const eye = this.swap ? this.swap.eye : this.state === 'title' || (cut && this.cutSide === 'n') ? this.gateEye : cut ? (this.cutSide === 'f' ? this.fwEye : this.hsrEye) : P.pos;
     if (this.sky.update(dt, t, eye, this.camera)) this.tint(); this.world.update(dt, t, eye, this.camera);
-    P.lamp.intensity = P.riding ? Math.max(0, night - 0.2) * (P.car.T.car ? 130 : 90) : 0; this.poolLights(night, eye); this.navTex.offset.y = -((t * 1.1) % 1);
+    P.lamp.intensity = P.riding ? Math.max(0, night - 0.2) * (P.car.T.car ? 130 : 90) * (P.car.lampK ?? 1) : 0; this.poolLights(night, eye); this.navTex.offset.y = -((t * 1.1) % 1);
     if (this.state === 'title') return; if (!(esc && E.over) && (this.routeAt || 0) <= t) this.updateRoute(true); this.hud(play); const Z = this.p2 && Math.abs(this.p2.speed) > Math.abs(P.speed) ? this.p2 : P;  this.sound.update(dt, { riding: Z.riding, type: Z.type, speed: Z.speed, throttle: Z.throttle, night, river: clamp(1 + riverDepth(P.pos.x, P.pos.z) / 60, 0, 1), paused: !play, siren: held ? 0 : this.fleet.siren, skid: Z.riding ? clamp((Math.abs(Z.drift) - 0.12) * 2.2, 0, 1) * Math.min(1, Math.abs(Z.speed) / 16) : 0, nos: Z.nosOn });
   }
   endCut() { const E = this.escape, W = this.wanted; this.state = 'play'; this.cutT = 0; document.body.classList.remove('cine'); this.player.snap = true; this.camera.fov = 58; E.inv = Math.max(E.inv, 2.5); W.atLeast(5, '全鎮通緝！五星追捕'); W.lock = true; for (const c of W.cops) if (c.d < 70) this.fleet.remove(c); W.nextCop = 2.5; this.locals.scatter(this.player.pos.x, this.player.pos.z); if (this.cutSide === 'n') for (const s of [152, 278]) { const i = E.rows.findIndex((r) => r.s > s), r = E.rows[i]; if (r) W.bridgeBlock((r.s + E.rows[i - 1].s) / 2, r.free || E.rows[i - 1].free); } if (this.cutSide === 'f') W.fwBlock(); this.sub({ n: '大橋通了！<b>衝過西螺大橋，逃往彰化！</b>', s: '末班車在等你！<b>衝到高鐵雲林站！</b>', f: '往北開！<b>鑽過中沙大橋的警車防線，逃往彰化！</b>' }[this.cutSide], 6); this.updateRoute(true); }
@@ -279,7 +291,7 @@ class Game {
   }
   swapHero() {
     const P = this.player, W = this.wanted, was = P.riding ? P.car : null; if (P.riding) P.exit(); P.last = null; if (was) was.home = true; const heading = P.heading; this.slots[this.hero] = { x: P.pos.x, z: P.pos.z, h: heading, car: was, hp: P.hp, armor: P.armor };
-    this.hero = 1 - this.hero; const s = this.slots[this.hero]; P.walker = this.figs[this.hero]; P.place(s.x, s.z, s.h); P.hp = s.hp; P.armor = s.armor; if (s.car && !s.car.gone && !s.car.ai) this.enter(s.car, true); this.placeBuddy(); if (W.level) W.clear(); this.locals.scatter(P.pos.x, P.pos.z); this.traffic.fast = true; this.nav = this.pin = null; this.dropRoute();
+    this.hero = 1 - this.hero; const s = this.slots[this.hero]; P.walker = this.figs[this.hero]; P.place(s.x, s.z, s.h); P.hp = s.hp; P.armor = s.armor; if (s.car && !s.car.gone && !s.car.ai && !s.car.wrecked && s.car.burn == null) this.enter(s.car, true); this.placeBuddy(); if (W.level) W.clear(); this.locals.scatter(P.pos.x, P.pos.z); this.traffic.fast = true; this.nav = this.pin = null; this.dropRoute();
   }
   /** 三段鏡頭：拉升、平移、俯衝 */
   stepSwap(dt) {
@@ -290,9 +302,9 @@ class Game {
   }
 
   // ── 雲林保修改裝廠 ──
-  checkShop(P, t) { const fk = P === this.player ? 'fix' : 'fix2'; if (!P.riding || this.pending || (this.cool[fk] || 0) > t || Math.abs(P.speed) > 26) return; const s = SHOPS.find((q) => Math.hypot(q.ring[0] - P.pos.x, q.ring[1] - P.pos.z) < 4.6); if (!s) return; if (this.multi.calm) { this.cool[fk] = t + 12; P.hp = P.armor = P.nitro = 100; P.nosLock = false; P.car.repaint(PAINTS[(Math.random() * PAINTS.length) | 0]); this.sound.unlock(); return; } this.fix = { t: 0, s }; this.state = 'fix'; P.keys.clear(); P.speed = 0; P.nosOn = false; $('fade').classList.add('on'); this.sound.enter(); }
+  checkShop(P, t) { const fk = P === this.player ? 'fix' : 'fix2'; if (!P.riding || P.car.wrecked || this.pending || (this.cool[fk] || 0) > t + (P.car.hp < P.car.maxHp ? 18 : 0) || Math.abs(P.speed) > 26) return; const s = SHOPS.find((q) => Math.hypot(q.ring[0] - P.pos.x, q.ring[1] - P.pos.z) < 4.6); if (!s) return; if (this.multi.calm) { this.cool[fk] = t + 12; P.hp = P.armor = P.nitro = 100; P.nosLock = false; this.damage.repair(P.car); P.car.repaint(PAINTS[(Math.random() * PAINTS.length) | 0]); this.sound.unlock(); return; } this.fix = { t: 0, s }; this.state = 'fix'; P.keys.clear(); P.speed = 0; P.nosOn = false; $('fade').classList.add('on'); this.sound.enter(); }
   stepFix(dt) {
-    const F = this.fix, P = this.player; if (!F) return; F.t += dt; if (!F.done && F.t > 0.75) { F.done = true; let c; do c = PAINTS[(Math.random() * PAINTS.length) | 0]; while (new THREE.Color(c).getHex() === (P.car.color ? new THREE.Color(P.car.color).getHex() : -1)); P.hp = 100; P.armor = 100; P.nitro = 100; P.nosLock = false; P.car.repaint(c); const n = this.wanted.clear(); this.setChase(0); this.locals.scatter(P.pos.x, P.pos.z); this.escape.inv = Math.max(this.escape.inv, 3); this.fixes = (this.fixes || 0) + 1; this.sound.unlock(); this.toast(`🔧 ${F.s.name}<br>滿血滿甲、換新車漆${n ? `，${n} 星通緝已消除` : ''}`); }
+    const F = this.fix, P = this.player; if (!F) return; F.t += dt; if (!F.done && F.t > 0.75) { F.done = true; let c; do c = PAINTS[(Math.random() * PAINTS.length) | 0]; while (new THREE.Color(c).getHex() === (P.car.color ? new THREE.Color(P.car.color).getHex() : -1)); P.hp = 100; P.armor = 100; P.nitro = 100; P.nosLock = false; this.damage.repair(P.car); P.car.repaint(c); const n = this.wanted.clear(); this.setChase(0); this.locals.scatter(P.pos.x, P.pos.z); this.escape.inv = Math.max(this.escape.inv, 3); this.fixes = (this.fixes || 0) + 1; this.sound.unlock(); this.toast(`🔧 ${F.s.name}<br>滿血滿甲、車體耐久 100%、換新車漆${n ? `，${n} 星通緝已消除` : ''}`); }
     if (F.t > 1.15) { this.fix = null; this.state = 'play'; this.cool.fix = this.time + 25; $('fade').classList.remove('on'); this.flash('passed', '烤漆完成！', `${F.s.addr}　煥然一新`, 2.2); }
   }
   get hsrEye() { const [x, z] = this.missions.byId.hsr.trigger; return (this._he ||= new THREE.Vector3()).set(x, 0, z); }
@@ -305,7 +317,7 @@ class Game {
   zones(P, play) { const z = zoneAt(P.pos.x, P.pos.z); if (!play) return; if (z !== this.zNext) { this.zNext = z; this.zAt = this.time + 0.5; return; } if (z === this.zone || this.time < this.zAt || !ZONES[z]) return; this.zone = z; const [en, zh] = ZONES[z], e = $('zone'); e.className = ''; void e.offsetWidth; e.innerHTML = `<small>${en}</small><b>${zh}</b>`; e.className = 'on'; }
   hud(play) {
     const P = this.player, W = this.wanted, esc = this.mode === 'escape'; if (esc) { const e = this.escape, s = clock(e.time); if (this.clk !== s) $('clock').textContent = this.clk = s; $('clock').classList.toggle('low', e.time < 30); }
-    this.hudN = (this.hudN || 0) + 1; const rush = P.riding && play ? (P.nosOn ? 1 : clamp((Math.abs(P.speed) * 3 - 118) / 70, 0, Math.abs(P.speed) > 58 ? 0.8 : 0.45)) : 0; this.rush = (this.rush || 0) + (rush - (this.rush || 0)) * 0.12; $('speed').style.opacity = this.rush < 0.02 ? 0 : this.rush.toFixed(2); if (this.state !== 'map') this.mini.draw(P, this.mapState()); $('bhp').style.width = `${P.hp}%`; $('bhp').parentNode.classList.toggle('low', P.hp < 30); $('bar2').style.width = `${P.armor}%`; $('bno').style.width = `${P.riding && P.car.T.nos ? P.nitro : 0}%`; this.shown += (this.cash - this.shown) * 0.12; if (Math.abs(this.cash - this.shown) < 1) this.shown = this.cash; if (this.cashTxt !== Math.round(this.shown)) { this.cashTxt = Math.round(this.shown); $('cash').textContent = money(this.shown); } if (this.hudN % 5) return;
+    this.hudN = (this.hudN || 0) + 1; const rush = P.riding && play ? (P.nosOn ? 1 : clamp((Math.abs(P.speed) * 3 - 118) / 70, 0, Math.abs(P.speed) > 58 ? 0.8 : 0.45)) : 0; this.rush = (this.rush || 0) + (rush - (this.rush || 0)) * 0.12; $('speed').style.opacity = this.rush < 0.02 ? 0 : this.rush.toFixed(2); if (this.state !== 'map') this.mini.draw(P, this.mapState()); $('bhp').style.width = `${P.hp}%`; $('bhp').parentNode.classList.toggle('low', P.hp < 30); $('bar2').style.width = `${P.armor}%`; $('bno').style.width = `${P.riding && P.car.T.nos ? P.nitro : 0}%`; this.carBar(P, $('carbar'), $('bcar'), $('carpc')); const wt = play && !this.p2 ? this.warnText(P) : ''; if (wt !== this.wt) { this.wt = wt; $('carwarn').textContent = wt; $('carwarn').className = wt ? (wt[0] === '⚠' ? 'on' : 'on fire') : ''; } this.shown += (this.cash - this.shown) * 0.12; if (Math.abs(this.cash - this.shown) < 1) this.shown = this.cash; if (this.cashTxt !== Math.round(this.shown)) { this.cashTxt = Math.round(this.shown); $('cash').textContent = money(this.shown); } if (this.hudN % 5) return;
     $('stars').classList.toggle('blink', W.level > 0 && !W.lock && W.hide > 1.2); const kmh = Math.round(Math.abs(P.speed) * 3); $('spd').textContent = kmh; this.zones(P, play); const city = Math.abs(fwAt(P.pos.x, P.pos.z)?.o ?? 99) < 80 ? 2 : P.pos.z > 345 ? 1 : 0; if (!esc && !this.nav && this.missions.city !== city) { this.missions.city = city; this.missions.refresh(); } const c = P.pos.z < 0 ? bridgeCoord(P.pos.x, P.pos.z) : { s: 0 }, q = this.map.nearest(P.pos.x, P.pos.z, 14, (r) => !r.decorative); const fr = fwAt(P.pos.x, P.pos.z); $('road').textContent = fr && Math.abs(fr.o) < 14 && P.pos.y < 3 && P.pos.y > -2 ? `${P.deck ? P.deck.name : '國道一號'}　${kmAt(fr.s).toFixed(1)}K` : c.s > BRIDGE.length ? '溪州端廣場' : P.deck ? P.deck.name : P.pos.y < -2 ? (P.pos.z < 300 ? '濁水溪河灘' : '虎尾溪河灘') : q ? q.seg.road.name || '巷弄' : '田野小徑'; $('mode').textContent = `${P.riding ? `${P.car.T.icon} ${P.car.T.name}` : '🚶 步行'}${P.view ? `　·　${VIEWS[P.view]}` : ''}`;
     const p = play && !esc && !this.pending && !W.level && this.missions.nearby(P.pos), r = play && Math.abs(P.speed) < 9 && this.fleet.reach(P), car = r && !(P.riding && r.v && r.v === P.last) && r, m = this.missions.current, key = car ? 'F' : 'E', txt = car ? `${P.riding ? '換乘' : '搶上'} ${car.v ? car.v.T.name : car.type === 'scooter' ? '路上的機車' : car.type === 'truck' ? '國道大貨車' : '路上小客車'}` : p ? (m && m.place === p.id ? `在「${p.name}」打卡` : `認識「${p.name}」`) : ''; $('prompt').classList.toggle('on', !!txt); if (txt && this.prTxt !== txt) { this.prTxt = txt; $('ptext').textContent = txt; $('pkey').textContent = key; }
   }

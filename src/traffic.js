@@ -37,7 +37,7 @@ export class Traffic {
   /** 路上的人車跟著玩家走：離太遠就搬到附近看不到的路口重新出發 */
   recycle(P) {
     const near = this.nodes.map((n) => [n, Math.hypot(n.x - P.x, n.z - P.z)]).filter((q) => q[1] < 235), old = near.filter((q) => q[1] > 30 && q[0].edges.some((e) => e.road.oldStreet) && q[0].x > -140 && q[0].z < 200);
-    for (const g of this.groups) { const ped = g.o.kind === 'ped', lo = ped ? 45 : 100, hi = ped ? 150 : 235, pool = near.filter((q) => q[1] > lo && q[1] < hi); let left = this.fast ? 99 : 5; if (!pool.length) continue; g.agents.forEach((a, i) => { if (left <= 0 || Math.hypot(a.x - P.x, a.z - P.z) < (ped ? 190 : 260)) return; left--; const st = ped && old.length > 3 && i % 2, src = st ? old : pool; a.stay = !!st; a.node = src[(this.r() * src.length) | 0][0]; a.prev = null; this.pick(a); a.s = this.r() * a.len; this.target(a, g.o); a.x = a.tx; a.z = a.tz; a.h = a.th; a.v = 0; }); }
+    for (const g of this.groups) { const ped = g.o.kind === 'ped', lo = ped ? 45 : 100, hi = ped ? 150 : 235, pool = near.filter((q) => q[1] > lo && q[1] < hi); let left = this.fast ? 99 : 5; if (!pool.length) continue; g.agents.forEach((a, i) => { if (left <= 0 || Math.hypot(a.x - P.x, a.z - P.z) < (ped ? 190 : 260)) return; left--; a.hp = undefined; const st = ped && old.length > 3 && i % 2, src = st ? old : pool; a.stay = !!st; a.node = src[(this.r() * src.length) | 0][0]; a.prev = null; this.pick(a); a.s = this.r() * a.len; this.target(a, g.o); a.x = a.tx; a.z = a.tz; a.h = a.th; a.v = 0; }); }
     this.fast = false;
   }
   pick(a) {
@@ -49,12 +49,13 @@ export class Traffic {
   update(dt, t, player, night) {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
     this.lightMat.color.setScalar(0.35 + night * 3); if ((this.rt = (this.rt || 0) - dt) < 0 || this.fast) { this.rt = 0.5; this.recycle(player); }
+    const jam = this.fleet ? this.fleet.list.filter((v) => v.jam && !v.driver && Math.abs(v.pos.y) < 1.5) : [];
     for (const g of this.groups) {
       const { o, agents } = g;
       agents.forEach((a, i) => {
         let want = a.vmax; const fx = Math.sin(a.h), fz = Math.cos(a.h);
         if (o.kind !== 'ped') { // 禮讓玩家與前車
-          const chk = (x, z, reach) => { const dx = x - a.x, dz = z - a.z, ah = dx * fx + dz * fz, la = Math.abs(dx * fz - dz * fx); if (ah > 0 && ah < reach && la < 1.7) want = Math.min(want, ah < 4 ? 0 : a.vmax * ((ah - 4) / reach)); }; chk(player.x, player.z, 11); for (const b of agents) if (b !== a && Math.cos(b.h - a.h) > 0.4) chk(b.x, b.z, 7); if (a.len - a.s < 7) want = Math.min(want, a.vmax * 0.62);
+          const chk = (x, z, reach) => { const dx = x - a.x, dz = z - a.z, ah = dx * fx + dz * fz, la = Math.abs(dx * fz - dz * fx); if (ah > 0 && ah < reach && la < 1.7) want = Math.min(want, ah < 4 ? 0 : a.vmax * ((ah - 4) / reach)); }; chk(player.x, player.z, 11); for (const b of jam) chk(b.x, b.z, 9); for (const b of agents) if (b !== a && Math.cos(b.h - a.h) > 0.4) chk(b.x, b.z, 7); if (a.len - a.s < 7) want = Math.min(want, a.vmax * 0.62);
         } else if (Math.hypot(player.x - a.x, player.z - a.z) < 1.7) want = 0;
         a.v += (want - a.v) * Math.min(1, dt * 3); a.s += a.v * dt; let guard = 0; while (a.s >= a.len && guard++ < 6) { const over = a.s - a.len; a.prev = a.from.k; a.node = a.to; this.pick(a); a.s = over; }
         this.target(a, o); const k = Math.min(1, dt * (o.kind === 'ped' ? 3 : 4.2)); a.x += (a.tx - a.x) * k + a.ux * a.v * dt * (1 - k); a.z += (a.tz - a.z) * k + a.uz * a.v * dt * (1 - k); a.h = wrap(a.h + wrap(a.th - a.h) * Math.min(1, dt * 5));
@@ -63,5 +64,5 @@ export class Traffic {
       g.im.instanceMatrix.needsUpdate = g.fx.instanceMatrix.needsUpdate = true; if (g.li) g.li.instanceMatrix.needsUpdate = true;
     }
   }
-  block(p, r) { let hit = null; for (const g of this.groups) { if (g.o.kind === 'ped') continue; for (const a of g.agents) { const dx = p.x - a.x, dz = p.z - a.z; if (Math.abs(dx) > 4 || Math.abs(dz) > 4 || p.y < -1) continue; for (const f of g.o.kind === 'car' ? [-1, 1] : [0]) { const ex = dx - Math.sin(a.h) * f, ez = dz - Math.cos(a.h) * f, d = Math.hypot(ex, ez), R = r + (g.o.kind === 'car' ? 0.95 : 0.6); if (d < R && d > 1e-4) { p.x += (ex / d) * (R - d); p.z += (ez / d) * (R - d); hit = [ex / d, ez / d]; this.struck = g.o.kind; a.v = Math.min(a.v, 1); } } } } return hit; }
+  block(p, r) { let hit = null; for (const g of this.groups) { if (g.o.kind === 'ped') continue; for (const a of g.agents) { const dx = p.x - a.x, dz = p.z - a.z; if (Math.abs(dx) > 4 || Math.abs(dz) > 4 || p.y < -1) continue; for (const f of g.o.kind === 'car' ? [-1, 1] : [0]) { const ex = dx - Math.sin(a.h) * f, ez = dz - Math.cos(a.h) * f, d = Math.hypot(ex, ez), R = r + (g.o.kind === 'car' ? 0.95 : 0.6); if (d < R && d > 1e-4) { p.x += (ex / d) * (R - d); p.z += (ez / d) * (R - d); hit = [ex / d, ez / d]; this.struck = g.o.kind; this.hitA = { g, a, i: g.agents.indexOf(a), v: a.v }; a.v = Math.min(a.v, 1); } } } } return hit; }
 }

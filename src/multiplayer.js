@@ -53,15 +53,16 @@ class Net {
 /** 其他玩家的車與人，60 FPS 平滑插值 */
 class Rival {
   constructor(G, id, name, color) {
-    Object.assign(this, { G, id, name, color, ghost: { nitro: false }, x: 0, z: 0, y: 0, h: 0, st: 0, speed: 0, seen: 0, s: null, car: null }); this.foot = walker({ shirt: color, pants: '#2c2f45', pack: '#ffffff' }); this.foot.visible = false; G.scene.add(this.foot);
+    Object.assign(this, { G, id, name, color, ghost: { nitro: false, id }, x: 0, z: 0, y: 0, h: 0, st: 0, speed: 0, seen: 0, s: null, car: null }); this.foot = walker({ shirt: color, pants: '#2c2f45', pack: '#ffffff' }); this.foot.visible = false; G.scene.add(this.foot);
     const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 320; c.height = 72; g.font = `700 36px ${FONT}`; const w = Math.min(306, g.measureText(name).width + 34); g.fillStyle = 'rgba(12,8,24,.78)'; g.beginPath(); g.roundRect(160 - w / 2, 6, w, 58, 16); g.fill(); g.strokeStyle = color; g.lineWidth = 5; g.stroke(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, 160, 37, 290);
     this.tex = new THREE.CanvasTexture(c); this.tex.colorSpace = THREE.SRGBColorSpace; this.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex, transparent: true, depthWrite: false, fog: false, toneMapped: false, sizeAttenuation: false })); this.tag.scale.set(0.2, 0.045, 1); this.tag.visible = false; G.scene.add(this.tag);
   }
   take(m) {
-    const s = { x: num(m.x, -460, 940), y: num(m.y, -14, 20), z: num(m.z, -670, 1340), rot: num(m.rot, -10, 10), steer: num(m.steer, -1, 1), spd: num(m.spd, -40, 90), type: CARS.includes(m.vehType) ? m.vehType : null, paint: hex(m.paint, null), nitro: m.nitro === true, brake: m.brake === true, siren: m.siren === true, wanted: num(m.wanted, 0, 5) | 0, foot: m.onFoot === true, hp: num(m.hp, 0, 100, 100) };
+    const s = { x: num(m.x, -460, 940), y: num(m.y, -14, 20), z: num(m.z, -670, 1340), rot: num(m.rot, -10, 10), steer: num(m.steer, -1, 1), spd: num(m.spd, -40, 90), type: CARS.includes(m.vehType) ? m.vehType : null, paint: hex(m.paint, null), nitro: m.nitro === true, brake: m.brake === true, siren: m.siren === true, wanted: num(m.wanted, 0, 5) | 0, foot: m.onFoot === true, hp: num(m.hp, 0, 100, 100), carHp: num(m.carHp, 0, 100, 100), burn: m.carFire === true, lamp: num(m.lamp, -1, 1) | 0, dents: Array.isArray(m.dents) ? m.dents.slice(0, 4).filter(Array.isArray).map((q) => [num(q[0], -1.3, 1.3), num(q[1], 0, 3), num(q[2], -7, 7), num(q[3], 0, 0.46)]) : [] };
     if (!this.s || Math.hypot(s.x - this.x, s.z - this.z) > 40) { this.x = s.x; this.y = s.y; this.z = s.z; this.h = s.rot; } this.s = s; this.seen = performance.now();
     const type = s.foot ? null : s.type; if (type !== (this.car?.type || null)) { if (this.car) this.G.fleet.remove(this.car); this.car = type ? this.G.fleet.make(type, s.x, s.z, s.rot, { ghost: this.ghost, color: type === 'sedan' ? new THREE.Color(s.paint || this.color) : null }) : null; this.paint = null; }
     if (this.car && this.car.type !== 'sedan' && s.paint && s.paint !== this.paint) { this.paint = s.paint; this.car.repaint(s.paint); }
+    if (this.car) this.G.damage.mirror(this.car, s.carHp / 100, s.burn, s.dents, s.lamp);
   }
   get pos() { return this; }
   update(dt) {
@@ -82,7 +83,7 @@ class Race {
   start(list, wait) {
     const G = this.G; this.arches(); this.on = true; this.phase = 'set'; this.go = performance.now() + wait; this.list = list.map((e, i) => ({ ...e, lane: i, s: this.s0, ms: 0 })); this.n = 0; this.a.visible = this.b.visible = true; G.wanted.reset(); G.stars(); $('race').hidden = false; let j = 0;
     for (const a of G.freeway.agents) if (a.way > 0 && a.s > this.s0 - 60 && a.s < this.s0 + 110) { a.s = Math.min(FREEWAY.len - 30, this.s0 + 130 + j++ * 34); G.freeway.put(a); }
-    for (const e of this.list) if (e.me) { const P = e.me, back = Math.floor(e.lane / 3) * 9, [x, z, h] = fwPos(this.s0 - back, [-6, -2.5, -9.5][e.lane % 3]); P.keys.clear(); if (!P.riding || !P.car.T.nos || P.type === 'police') { G.enter(G.fleet.make('sports', x, z, h), true, false, P); P.car.repaint(e.color); } P.place(x, z, h); P.heal(); P.view = 0; }
+    for (const e of this.list) if (e.me) { const P = e.me, back = Math.floor(e.lane / 3) * 9, [x, z, h] = fwPos(this.s0 - back, [-6, -2.5, -9.5][e.lane % 3]); P.keys.clear(); if (!P.riding || !P.car.T.nos || P.type === 'police') { G.enter(G.fleet.make('sports', x, z, h), true, false, P); P.car.repaint(e.color); } P.place(x, z, h); P.heal(); G.damage.repair(P.car); P.view = 0; }
     G.setNav({ pos: fwPos(this.s1 + 4, -6).slice(0, 2), name: '衝刺賽終點 虎尾交流道' }); G.sub('<b>國道一號極速衝刺賽</b>　沿國道往南衝，終點在虎尾交流道！', 5); this.board();
   }
   get frozen() { return this.on && this.phase === 'set'; }
@@ -162,8 +163,12 @@ export class Multi {
   // ---------- 收送 ----------
   pulse() {
     if (!this.on) return; const G = this.G, P = G.player, now = performance.now(); if (now > (this.pingAt || 0)) { this.pingAt = now + 2000; if (!this.net.host) this.net.send('p', { n: now }); this.side(); if (!this.net.host && !this.net.conns.size && this.bcSeen && now - this.bcSeen > 75000) return this.hostGone(); }
-    if (G.state === 'title' || !this.started) return; const v = P.riding ? P.car : null, r = (n) => Math.round(n * 100) / 100; this.net.send('s', { x: r(P.pos.x), y: r(P.pos.y), z: r(P.pos.z), rot: r(P.heading), steer: r(P.steer || 0), spd: r(P.speed), vehType: v ? v.type : null, paint: v ? (typeof v.paint === 'string' ? v.paint : v.color ? '#' + v.color.getHexString() : null) : null, nitro: !!P.nosOn, brake: !!v?.brake, siren: !!v?.siren, wanted: G.wanted.level, onFoot: !v, hp: Math.round(P.hp) });
+    if (G.state === 'title' || !this.started) return; const v = P.riding ? P.car : null, r = (n) => Math.round(n * 100) / 100; this.net.send('s', { x: r(P.pos.x), y: r(P.pos.y), z: r(P.pos.z), rot: r(P.heading), steer: r(P.steer || 0), spd: r(P.speed), vehType: v ? v.type : null, paint: v ? (typeof v.paint === 'string' ? v.paint : v.color ? '#' + v.color.getHexString() : null) : null, nitro: !!P.nosOn, brake: !!v?.brake, siren: !!v?.siren, wanted: G.wanted.level, onFoot: !v, hp: Math.round(P.hp), carHp: v ? Math.round((v.hp / v.maxHp) * 1000) / 10 : 100, carFire: v?.burn != null, lamp: v?.lampBad || 0, dents: (v?.dents || []).map((q) => q.map(r)) });
   }
+  /** 撞到隊友的車：請對方扣自己的耐久 */
+  dent(to, d, x, z) { if (this.on) this.net.send('k', { to, d: Math.round(d * 10) / 10, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 }); }
+  /** 我的車起火被丟下，或直接爆炸 */
+  boom(v, left) { if (this.on && this.started) this.net.send('x', { vehType: v.type, x: v.x, y: v.pos.y, z: v.z, rot: v.h, left: Math.round(left * 100) / 100, paint: typeof v.paint === 'string' ? v.paint : v.color ? '#' + v.color.getHexString() : null }); }
   take(m) {
     const N = this.net, H = m.u === N.hostId;
     if (m.t === 'hi' && N.host && this.on) { if (!this.players.has(m.u)) { if (this.players.size >= MAX) return N.send('no', { to: m.u }); const used = [...this.players.values()].map((p) => p.color), base = text(m.name, 12) || '玩家'; let name = base; for (let i = 2; [...this.players.values()].some((p) => p.name === name); i++) name = `${base.slice(0, 11)}${i}`; this.players.set(m.u, { id: m.u, name, color: COLORS.find((c) => !used.includes(c)) }); this.log('', `${name} 加入房間`); this.G.sound.pickup(); } return this.roster(); }
@@ -171,6 +176,8 @@ export class Multi {
     if (!this.on || !this.players.has(m.u)) return; const who = this.players.get(m.u); if (H) this.bcSeen = performance.now();
     if (m.t === 's') { let r = this.rivals.get(m.u); if (this.G.state === 'title') return; if (!r) this.rivals.set(m.u, (r = new Rival(this.G, m.u, who.name, who.color))); r.take(m); }
     else if (m.t === 'c') { const now = performance.now(); if (now - (who.chatAt || -1e9) < 350) return; who.chatAt = now; const t = text(m.text, 60); if (t) { this.log(who.name, t, who.color); this.G.sound.click(); } }
+    else if (m.t === 'k') { const P = this.G.player, now = performance.now(); if (m.to !== N.id || this.G.state !== 'play' || !P.riding || now - (who.dentAt || -1e9) < 300) return; who.dentAt = now; const c = num(m.d, 0, 45); if (this.G.damage.hit(P.car, c, num(m.x, -1, 1), num(m.z, -1, 1), c * 2)) { this.G.sound.crash(0.5); this.G.damage.spark(P.car, num(m.x, -1, 1), num(m.z, -1, 1)); } }
+    else if (m.t === 'x') { const now = performance.now(); if (this.G.state === 'title' || !CARS.includes(m.vehType) || now - (who.boomAt || -1e9) < 1200) return; who.boomAt = now; this.G.damage.remote(m.vehType, num(m.x, -460, 940), num(m.y, -14, 20), num(m.z, -670, 1340), num(m.rot, -10, 10), hex(m.paint, null), num(m.left, 0, 2.5)); }
     else if (m.t === 'b') { if (H) return this.hostGone(); if (N.host) { this.players.delete(m.u); this.roster(); } this.dropRival(m.u); this.log('', `${who.name} 離開房間`); }
     else if (m.t === 'p' && N.host) N.send('o', { to: m.u, n: num(m.n, 0, 1e12) }); else if (m.t === 'o' && H && m.to === N.id) this.rtt = clamp(performance.now() - num(m.n, 0, 1e12), 0, 5000);
     else if (m.t === 'g' && H && MODES[m.mode]) { this.mode = m.mode; this.begin(m.mode); }
@@ -217,11 +224,11 @@ export class Multi {
   // ---------- 同機雙人 ----------
   twoP() {
     const G = this.G; if (G.p2) return; if (G.state === 'dialog') G.closeDialog(); this.leave(); $('lobby').classList.remove('on'); G.start('free', false, true); const A = G.player, cam = new THREE.PerspectiveCamera(58, 1, 0.1, 100); cam.near = G.camera.near; cam.far = G.camera.far;
-    const B = new Player(G.scene, cam, G.world, document.createElement('div')); G.scene.remove(B.lamp, B.lampT, B.walker); B.walker = G.figs[1]; B.riding = false; B.last = null; B.events = { bump: (v, w, c) => G.bump(v, w, c, B), step: () => G.sound.step(), smash: (c) => G.smash(c, B) };
+    const B = new Player(G.scene, cam, G.world, document.createElement('div')); G.scene.remove(B.lamp, B.lampT, B.walker); B.walker = G.figs[1]; B.riding = false; B.last = null; B.events = { bump: (v, w, c) => G.bump(v, w, c, B), step: () => G.sound.step(), smash: (c) => G.smash(c, B), crash: (n, w, c, a) => G.damage.crash(B, n, w, c, a) };
     A.binds = { f: ['KeyW'], b: ['KeyS'], l: ['KeyA'], r: ['KeyD'], run: ['ShiftLeft'], brake: ['Space'] }; B.binds = { f: ['ArrowUp'], b: ['ArrowDown'], l: ['ArrowLeft'], r: ['ArrowRight'], run: ['ShiftRight', 'KeyL'], brake: ['ControlRight', 'Slash'] };
     const p = G.missions.byId.ic230, [x, z] = p.spawn, h = p.heading; [[A, 1.9, COLORS[0]], [B, -1.9, COLORS[1]]].forEach(([P, o, col]) => { const X = x + Math.cos(h) * o, Z = z - Math.sin(h) * o, v = G.fleet.make('sports', X, Z, h); P.place(X, Z, h); v.repaint(col); P.riding = false; P.car = null; G.p2 = P === B ? B : G.p2; P.enter(v); P.heal(); P.snap = true; });
     G.fleet.eyes = [A.pos, B.pos]; document.body.classList.add('two'); $('split').hidden = false;
-    [['p1', '🧢 阿傑', 'WASD 駕駛・F 搶車・左 Shift 氮氣・空白鍵 甩尾・H 喇叭'], ['p2', '🎀 小涵', '方向鍵 駕駛・Enter／K 搶車・右 Shift／L 氮氣・／鍵或右 Ctrl 甩尾・O 喇叭']].forEach(([k, n, t]) => { const e = document.querySelector('.half.' + k); e.innerHTML = `<div class="who">${n}</div><div class="act"></div><div class="keys">${t}</div><div class="meters"><div><i class="hp"></i></div><div><i class="no"></i></div></div><div class="kmh"><span>0</span><small>km/h</small><em></em></div>`; setTimeout(() => e.querySelector('.keys')?.style.setProperty('opacity', 0), 25000); });
+    [['p1', '🧢 阿傑', 'WASD 駕駛・F 搶車・左 Shift 氮氣・空白鍵 甩尾・H 喇叭'], ['p2', '🎀 小涵', '方向鍵 駕駛・Enter／K 搶車・右 Shift／L 氮氣・／鍵或右 Ctrl 甩尾・O 喇叭']].forEach(([k, n, t]) => { const e = document.querySelector('.half.' + k); e.innerHTML = `<div class="who">${n}</div><div class="act"></div><div class="keys">${t}</div><div class="meters"><div><i class="hp"></i></div><div><i class="no"></i></div><div class="cb" title="車體耐久"><i class="car"></i></div></div><div class="dmg"></div><div class="kmh"><span>0</span><small>km/h</small><em></em></div>`; setTimeout(() => e.querySelector('.keys')?.style.setProperty('opacity', 0), 25000); });
     G.setNav(G.missions.byId.service); G.resize(); this.hudN = 0; if (matchMedia('(pointer:coarse)').matches) G.toast('🎮 雙人分割畫面需要接上鍵盤'); G.toast('🎮 兩人都在西螺交流道！按 <kbd>P</kbd> 開國道衝刺賽');
   }
   endSplit() {
@@ -232,7 +239,7 @@ export class Multi {
     const G = this.G, B = G.p2, A = G.player; if (!play) B.speed *= Math.exp(-real * 4); B.update(dt, play && !this.frozen); G.fumes(B, false); B.updateCamera(real); if (this.hudN++ % 4) return;
     [[A, 'p1', 'F'], [B, 'p2', 'Enter']].forEach(([P, k, key]) => {
       const e = document.querySelector('.half.' + k), r = play && Math.abs(P.speed) < 9 && G.fleet.reach(P), car = r && !(P.riding && r.v && r.v === P.last) && !(r.v && r.v === P.car) && r, f = fwAt(P.pos.x, P.pos.z), q = f && Math.abs(f.o) < 14 ? null : G.map.nearest(P.pos.x, P.pos.z, 14, (o) => !o.decorative);
-      e.querySelector('.kmh span').textContent = Math.round(Math.abs(P.speed) * 3); e.querySelector('.kmh em').textContent = f && Math.abs(f.o) < 14 ? (P.deck?.name || '國道一號') : q ? q.seg.road.name || '巷弄' : '田野小徑'; e.querySelector('.hp').style.width = `${P.hp}%`; e.querySelector('.no').style.width = `${P.riding && P.car.T.nos ? P.nitro : 0}%`; e.querySelector('.act').textContent = car ? `${key} 搶車：${car.v ? car.v.T.name : car.type === 'truck' ? '國道大貨車' : car.type === 'scooter' ? '路上的機車' : '路上小客車'}` : '';
+      e.querySelector('.kmh span').textContent = Math.round(Math.abs(P.speed) * 3); e.querySelector('.kmh em').textContent = f && Math.abs(f.o) < 14 ? (P.deck?.name || '國道一號') : q ? q.seg.road.name || '巷弄' : '田野小徑'; e.querySelector('.hp').style.width = `${P.hp}%`; e.querySelector('.no').style.width = `${P.riding && P.car.T.nos ? P.nitro : 0}%`; G.carBar(P, e.querySelector('.cb'), e.querySelector('.car')); const dw = e.querySelector('.dmg'), wt = play ? G.warnText(P) : ''; if (dw.textContent !== wt) { dw.textContent = wt; dw.classList.toggle('fire', !!wt && wt[0] !== '⚠'); } e.querySelector('.act').textContent = car ? `${key} 搶車：${car.v ? car.v.T.name : car.type === 'truck' ? '國道大貨車' : car.type === 'scooter' ? '路上的機車' : '路上小客車'}` : '';
     });
   }
   draw() {

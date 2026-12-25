@@ -1,6 +1,7 @@
 // 街區補白：沿真實道路兩側生成台灣街屋（騎樓、鐵窗、直招、水塔、鐵皮加蓋）
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { middleLot } from './middle.js';
 import { freewayLand, Colliders, NORTH_END, RAIL, SOUTH_START, rng, riverDepth, townEdge } from './geo.js';
 import { ATLAS, facadeAtlas, uvRect } from './textures.js';
 
@@ -16,6 +17,8 @@ export const STYLES = [
 ];
 /** 虎尾街上的招牌（房型相同、店家不同） */
 const HUWEI_SIGNS = { 0: ['虎尾毛巾行', '毛巾', ['#0d6a8a', '#ffffff', '#c23b22']], 2: ['掌中戲偶坊', '布袋戲', ['#8d1f1f', '#ffe08a', '#8d1f1f']], 4: ['糖廠枝仔冰', '冰品', ['#1f5f8b', '#fff7dc', '#1f5f8b']], 5: ['虎尾花生行', '花生', ['#7a4a1e', '#ffeab0', '#b3261e']] };
+/** 吳厝聚落的店家（兩層街屋、紅磚屋與鐵皮屋） */
+const VILLAGE_SIGNS = { 0: ['吳厝柑仔店', '雜貨', ['#1f6b4a', '#fff7dc', '#b3261e']], 4: ['庄頭古早味麵店', '麵店', ['#7a2e1c', '#ffe9b0', '#7a2e1c']], 7: ['吳厝農機行', '農機', ['#2f5d3a', '#ffffff', '#2f5d3a']] };
 export const LOT = { w: 5.7, d: 9 };
 const FH = 3.1;
 
@@ -77,7 +80,8 @@ export function lotClear(map, box, margin = 0.7) {
 export function buildTown(map, colliders, reserved) {
   const r = rng(20260), group = new THREE.Group(), styles = [...STYLES], alt = {};
   for (const [i, [shop, vsign, sign]] of Object.entries(HUWEI_SIGNS)) { alt[i] = styles.length; styles.push({ ...STYLES[i], shop, vsign, sign, base: +i }); }
-  const lots = styles.map(() => []);
+  for (const [i, [shop, vsign, sign]] of Object.entries(VILLAGE_SIGNS)) { alt['w' + i] = styles.length; styles.push({ ...STYLES[i], shop, vsign, sign, base: +i }); }
+  const lots = styles.map(() => []), rm = rng(531), NEW = /^(興農西路|吳厝|學府|永興路|清雲路)/; // 中間段用自己的亂數，原有街屋排列不受影響
   const isReserved = (x, z) => reserved.some((q) => (q.length === 3 ? Math.hypot(x - q[0], z - q[1]) < q[2] : x > q[0] && x < q[2] && z > q[1] && z < q[3]));
   const nearRail = (x, z) => { for (let i = 1; i < RAIL.length; i++) { const [ax, az] = RAIL[i - 1], [bx, bz] = RAIL[i], l2 = (bx - ax) ** 2 + (bz - az) ** 2, t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / l2)); if (Math.hypot(ax + (bx - ax) * t - x, az + (bz - az) * t - z) < 7.6) return true; } return false; };
   const order = map.roads.filter((q) => !q.decorative && !q.bridge && !q.highway && !q.freeway && q.name !== '溪南堤防路').sort((a, b) => b.hw - a.hw);
@@ -88,10 +92,15 @@ export function buildTown(map, colliders, reserved) {
       const a = road.pts[i], b = road.pts[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / len, uz = (b[1] - a[1]) / len;
       for (let t = carry; t < len; t += LOT.w + 0.12) {
         const px = a[0] + ux * t, pz = a[1] + uz * t;
-        if (px < -446 || px > 404 || pz > 1214 || pz < -170 || (pz > NORTH_END + 24 && pz < SOUTH_START - 4)) continue;
+        if (px < -446 || px > 404 || pz > 1214 || pz < -170) continue;
+        const middle = NEW.test(road.name) || (pz > NORTH_END + 24 && pz < SOUTH_START - 4);
         for (const side of [-1, 1]) {
           const nx = uz * side, nz = -ux * side, dist = gap + LOT.d / 2, x = px + nx * dist, z = pz + nz * dist;
           if (z < townEdge(x) + 9 || riverDepth(x, z) > -14 || freewayLand(x, z, 8) || isReserved(x, z) || (road.city && nearRail(x, z))) continue;
+          if (middle) {
+            const m = middleLot(x, z); if (!m || rm() > m[0]) continue; const pick = m[1][(rm() * m[1].length) | 0], si = alt[pick] ?? pick, st = styles[si], rot = Math.atan2(-nx, -nz), sy = 0.94 + rm() * 0.14, box = Colliders.box(x, z, LOT.w, LOT.d, rot, (st.floors * FH + 0.8) * sy);
+            if (colliders.hits(box, -0.06) || !lotClear(map, box)) continue; colliders.add(box); lots[si].push({ x, z, rot, sy, tint: rm() }); continue;
+          }
           const centre = road.city ? Math.hypot(x - 10, z - 740) * 0.9 : Math.hypot(x + 60, z - 60), keep = centre < 190 ? 0.96 : centre < 300 ? 0.8 : 0.5;
           if (r() > keep) continue;
           let si = (r() * 7) | 0; if (centre > 170 && r() < 0.16) si = 7; if (service && STYLES[si].floors > 3) si = 0;

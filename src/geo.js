@@ -131,18 +131,24 @@ export function deckAt(x, z, side = 4.4) {
   return null;
 }
 
+/** 虎尾農博生態公園：學府路把它分成北側生態池與南側草坪（不蓋房子、不種田） */
+export const PARK = { x0: -165, x1: 65, z0: 410, z1: 495, pond: [-62, 425, 27, 9.5] };
+export const inPark = (x, z, m = 0) => x > PARK.x0 - m && x < PARK.x1 + m && z > PARK.z0 - m && z < PARK.z1 + m;
 /** 現在在哪一區（右下角區域字卡、地圖與廣播共用） */
 export const ZONES = {
   xiluo: ['XILUO', '西螺鎮'], bridge: ['XILUO BRIDGE', '西螺大橋'], road: ['COUNTY RD 145', '縣道145'],
   freeway: ['FREEWAY 1', '國道一號'], rd145b: ['COUNTY RD 145B', '斗六聯絡道'], service: ['XILUO SERVICE AREA', '西螺服務區'],
   huwei: ['HUWEI', '虎尾鎮'], iron: ['HUWEI IRON BRIDGE', '虎尾鐵橋'], hsr: ['THSR YUNLIN', '高鐵雲林站'], sugar: ['HUWEI SUGAR FACTORY', '虎尾糖廠'],
+  wucuo: ['XILUO WUCUO', '西螺吳厝'], park: ['HUWEI ECO PARK', '虎尾農博生態公園'], hsrtown: ['HUWEI HSR DISTRICT', '虎尾高鐵特區'],
 };
 export function zoneAt(x, z) {
   const b = deckAt(x, z, 5); if (b === BRIDGE) return 'bridge'; if (b === IRON) return 'iron';
   const f = fwAt(x, z); if (f) { if (Math.abs(f.s - FREEWAY.sa) < 66 && Math.abs(f.o) > 20 && Math.abs(f.o) < 80) return 'service'; if (freewayLand(x, z, 1)) return 'freeway'; }
   if (Math.hypot(x + 330, z - 470) < 66) return 'hsr';
   if (Math.hypot(x - 105, z - 1010) < 52) return 'sugar';
-  if (x > -300 && Math.abs(z - 475) < 9) return 'rd145b'; return z < NORTH_END + 25 ? 'xiluo' : z < SOUTH_START ? 'road' : 'huwei';
+  if (x > -300 && Math.abs(z - 475) < 9) return 'rd145b';
+  if (inPark(x, z)) return 'park'; if (z > 446 && z < SOUTH_START && x < -190 && x > -345) return 'hsrtown'; if (z > 377 && z < 440 && x > -345 && x < 225) return 'wucuo';
+  return z < NORTH_END + 25 ? 'xiluo' : z < SOUTH_START ? 'road' : 'huwei';
 }
 
 /** 糖廠五分車舊鐵道（現在的自行車道） */
@@ -172,7 +178,7 @@ export async function loadMap(url = 'data/yunlin_map.json') {
     roads.push({
       name, cls, bridge: !!br, pts, city: south ? 1 : 0,
       hw: HALF_WIDTH[cls] || 3, decorative: cls === 'primary', // 溪洲大橋快速道路：只畫在地圖上
-      highway: /縣道145|高鐵大道/.test(name), oldStreet: !south && name === '延平路' && pts.some((p) => p[0] > 0),
+      highway: /縣道145|高鐵大道/.test(name), village: /吳厝/.test(name) || undefined, oldStreet: !south && name === '延平路' && pts.some((p) => p[0] > 0),
     });
   }
   let real = raw.freeway; if (!real) { res = await fetch('data/freeway1_real.json'); if (!res.ok) throw new Error(`國道座標讀取失敗（HTTP ${res.status}）`); real = await res.json(); }
@@ -190,6 +196,14 @@ function crossRoads(roads, r) {
       const p = [a[0] + ux * t, a[1] + uz * t], near = (e) => Math.hypot(e[0] - p[0], e[1] - p[1]) < 0.6, e = near(c) ? c : near(d) ? d : null, m = e || p; if (!e) q.pts.splice(j + 1, 0, m);
       if (near(a)) r.pts[i] = m; else if (near(b)) r.pts[i + 1] = m; else r.pts.splice(i + 1, 0, m); if (!e) j++; if (!near(a)) break;
     } }
+}
+/** 把道路東端（沒有接到任何路的那一頭）沿原方向延伸到 to，共用同一個路口點 */
+function tieTo(roads, name, to) {
+  const ends = roads.filter((r) => r.name === name).flatMap((r) => [[r, 0], [r, r.pts.length - 1]]).filter(([r, i]) => !roads.some((q) => q !== r && q.pts.some((p) => Math.hypot(p[0] - r.pts[i][0], p[1] - r.pts[i][1]) < 0.1)));
+  if (!ends.length) return; const [r, i] = ends.reduce((a, b) => (b[0].pts[b[1]][0] > a[0].pts[a[1]][0] ? b : a)), e = r.pts[i], f = r.pts[i ? i - 1 : 1], L = Math.hypot(e[0] - f[0], e[1] - f[1]) || 1; let best = null;
+  for (let j = 0; j < to.pts.length - 1; j++) for (let k = 0; k <= 8; k++) { const a = to.pts[j], b = to.pts[j + 1], p = [a[0] + ((b[0] - a[0]) * k) / 8, a[1] + ((b[1] - a[1]) * k) / 8], dx = p[0] - e[0], dz = p[1] - e[1], along = (dx * (e[0] - f[0]) + dz * (e[1] - f[1])) / L, off = Math.abs(dx * (e[1] - f[1]) - dz * (e[0] - f[0])) / L; if (along < 0) continue; const w = along + off * 2.5; if (!best || w < best.w) best = { w, p, j, k }; }
+  if (!best || best.w > 160) return; let p = best.p; if (best.k === 0) p = to.pts[best.j]; else if (best.k === 8) p = to.pts[best.j + 1]; else to.pts.splice(best.j + 1, 0, p);
+  if (i) r.pts.push(p); else r.pts.unshift(p);
 }
 const curve = (p, n = 3) => { const out = [], q = (i) => p[Math.max(0, Math.min(p.length - 1, i))]; for (let i = 0; i < p.length - 1; i++) for (let k = 0; k < n; k++) { const t = k / n, a = q(i - 1), b = q(i), d = q(i + 1), e = q(i + 2); out.push([0, 1].map((j) => 0.5 * (2 * b[j] + (d[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * d[j] - e[j]) * t * t + (3 * b[j] - a[j] - 3 * d[j] + e[j]) * t * t * t))); } out.push(p[p.length - 1]); return out; };
 function freewayRoads(roads, real) {
@@ -214,6 +228,7 @@ function freewayRoads(roads, real) {
   const b = C.county_145b.pts.slice(0, -1), h = C.huwei_east_link.pts.slice(0, -1);
   const rb = rd('縣道145乙線', [[b[0][0] - 1, b[0][1]], ...b.slice(1), [385, 479], [420, 489], B.w], { rd145b: true }); const cut = rb.pts.findIndex((p) => Math.abs(p[0] + 315.1) < 1.6); if (cut > 0) rb.pts.splice(0, cut);
   const rh = rd('虎尾交流道聯絡道', [...curve([[153, 657.4], ...h.slice(1), B.w], 2)], { hw: 3.4 }), c2 = rh.pts.findIndex((p) => p[0] > 157); if (c2 > 0) rh.pts.splice(0, c2);
+  for (const n of ['永興路（虎尾北環路）', '東興路', '民族路']) tieTo(roads, n, rh); // 虎尾北側三條東西向道路的東端接上交流道聯絡道
 }
 
 export class TownMap {

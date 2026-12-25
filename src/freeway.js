@@ -163,14 +163,14 @@ export class Freeway {
 
   // ---------- 碰撞 ----------
   block(q, r) {
-    const f = fwAt(q.x, q.z); this.struck = null; if (!f) return null; let hit = null; const a = Math.abs(f.o), y = q.y ?? 0, push = (ds, dn) => { q.x += f.tx * ds + f.tz * dn; q.z += f.tz * ds - f.tx * dn; const l = Math.hypot(ds, dn) || 1; hit = [(f.tx * ds + f.tz * dn) / l, (f.tz * ds - f.tx * dn) / l]; this.struck = 'wall'; };
+    const f = fwAt(q.x, q.z); this.struck = this.hitA = null; if (!f) return null; let hit = null; const a = Math.abs(f.o), y = q.y ?? 0, push = (ds, dn) => { q.x += f.tx * ds + f.tz * dn; q.z += f.tz * ds - f.tx * dn; const l = Math.hypot(ds, dn) || 1; hit = [(f.tx * ds + f.tz * dn) / l, (f.tz * ds - f.tx * dn) / l]; this.struck = 'wall'; };
     if (a < 64) for (const ic of ICS) {
       const c = overAt(f, ic), at = Math.abs(c.t); if (at > 5.6 + r || c.h < 0.5) continue; const K = Math.hypot(1, ic.k), sg = Math.sign(c.t) || 1, mv = (d) => push((sg * d) / K, (-sg * ic.k * d) / K);
       if (y > c.h - 1.1 && (a >= 14.5 || y > 3)) { if (at > 4.5 - r) mv(4.5 - r - at); return hit; } if (a > 14.4 && y < c.h - 1) { mv(5.55 + r - at); return hit; } if (a > 14.8 - r && a < 14.8 && y < 3) push(0, Math.sign(f.o) * (14.8 - r - a));
     }
     if (y < 3 && y > -2 && f.s > -8 && f.s < FREEWAY.len + 8) {
       const e = f.o < 0 ? -1 : 1; if (a < 0.8 + r && !fwOpen(f.s)) push(0, e * (0.8 + r - a)); else if (Math.abs(a - RAIL_O) < r + 0.15 && !this.open(f.s, e)) push(0, e * (a < RAIL_O ? RAIL_O - 0.15 - r - a : RAIL_O + 0.15 + r - a));
-      if (this.active && a < 14) for (const b of this.agents) { const dx = q.x - b.x, dz = q.z - b.z; if (dx * dx + dz * dz > 90) continue; const sn = Math.sin(b.h), cs = Math.cos(b.h), lz = dx * sn + dz * cs, lx = dx * cs - dz * sn, oz = b.len + r * 0.7 - Math.abs(lz), ox = b.wid + r * 0.8 - Math.abs(lx); if (oz <= 0 || ox <= 0) continue; if (ox < oz) { const s = Math.sign(lx) || 1; q.x += cs * s * ox; q.z -= sn * s * ox; hit = [cs * s, -sn * s]; } else { const s = Math.sign(lz) || 1; q.x += sn * s * oz; q.z += cs * s * oz; hit = [sn * s, cs * s]; if (s < 0) b.v = Math.min(b.vmax * 1.1, b.v + 3); else b.v *= 0.7; } this.struck = b.big ? 'truck' : 'car'; }
+      if (this.active && a < 14) for (const b of this.agents) { const dx = q.x - b.x, dz = q.z - b.z; if (dx * dx + dz * dz > 90) continue; const sn = Math.sin(b.h), cs = Math.cos(b.h), lz = dx * sn + dz * cs, lx = dx * cs - dz * sn, oz = b.len + r * 0.7 - Math.abs(lz), ox = b.wid + r * 0.8 - Math.abs(lx); if (oz <= 0 || ox <= 0) continue; this.hitA = { fw: true, a: b, v: b.v }; if (ox < oz) { const s = Math.sign(lx) || 1; q.x += cs * s * ox; q.z -= sn * s * ox; hit = [cs * s, -sn * s]; } else { const s = Math.sign(lz) || 1; q.x += sn * s * oz; q.z += cs * s * oz; hit = [sn * s, cs * s]; if (s < 0) b.v = Math.min(b.vmax * 1.1, b.v + 3); else b.v *= 0.7; } this.struck = b.big ? 'truck' : 'car'; }
     }
     return hit;
   }
