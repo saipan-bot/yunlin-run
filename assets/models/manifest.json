@@ -1,0 +1,1549 @@
+{
+  "project": "西螺巡禮 3D",
+  "units": "1 unit = 1 m",
+  "upAxis": "+Y",
+  "frontAxis": "+Z",
+  "format": "glTF 2.0 binary (.glb)，貼圖內嵌，節點變換已套用",
+  "defaultOrigin": "底部中心在 (0,0,0)",
+  "sizeOrder": "w=X, h=Y, d=Z",
+  "nightTip": "emissiveMaterials 列出可在夜間調高 emissiveIntensity 的材質名稱",
+  "models": {
+    "xiluo_bridge_span": {
+      "file": "xiluo_bridge_span.glb",
+      "size": {
+        "w": 11.0,
+        "h": 15.5,
+        "d": 24.0
+      },
+      "bbox": {
+        "min": [
+          -5.5,
+          -6.0,
+          -12.0
+        ],
+        "max": [
+          5.5,
+          9.5,
+          12.0
+        ]
+      },
+      "specSize": {
+        "w": 11,
+        "h": 9.5,
+        "d": 24
+      },
+      "triangles": 4256,
+      "vertices": 7744,
+      "materials": 9,
+      "fileBytes": 313308,
+      "sha256": "9b91fcf354352c119a777ea7932a699d50d88283875b4c03850ce7467ffdfd62",
+      "emissiveMaterials": [
+        "lamp_warm"
+      ],
+      "nodes": [
+        "xiluo_bridge_span"
+      ],
+      "origin": "deck-center",
+      "alignToGroundByBox3": false,
+      "notes": "例外：橋面在 Y=0，橋墩往下延伸到 Y≈-6。不可用 Box3 底部貼地，否則橋面會被抬高約 6 m；請直接把模型 Y 設為橋面高度。沿本地 Z 軸每 24 m 放一跨即可無縫拼接。",
+      "bridge": {
+        "deckY": 0,
+        "travelAxis": "Z",
+        "tileStep": 24,
+        "heightAboveDeck": 9.5,
+        "depthBelowDeck": 6.0,
+        "drivableHalfWidthApprox": 3.9
+      }
+    },
+    "fuxing_temple": {
+      "file": "fuxing_temple.glb",
+      "size": {
+        "w": 24.0,
+        "h": 13.0,
+        "d": 22.0
+      },
+      "bbox": {
+        "min": [
+          -12.0,
+          0.0,
+          -11.0
+        ],
+        "max": [
+          12.0,
+          13.0,
+          11.0
+        ]
+      },
+      "specSize": {
+        "w": 24,
+        "h": 13,
+        "d": 22
+      },
+      "triangles": 11972,
+      "vertices": 23366,
+      "materials": 17,
+      "fileBytes": 1121704,
+      "sha256": "3e7d668db0ddca6e90f8a59428be02990c7a0e2d90f5f895707ec3eafc7ff391",
+      "emissiveMaterials": [
+        "ember",
+        "lantern"
+      ],
+      "nodes": [
+        "fuxing_temple"
+      ],
+      "origin": "bottom-center",
+      "alignToGroundByBox3": true,
+      "notes": "正面（廟埕、天公爐、匾額）朝 +Z，請轉向面對延平路。"
+    },
+    "old_street_house_a": {
+      "file": "old_street_house_a.glb",
+      "size": {
+        "w": 9.0,
+        "h": 9.5,
+        "d": 12.0
+      },
+      "bbox": {
+        "min": [
+          -4.5,
+          0.0,
+          -6.0
+        ],
+        "max": [
+          4.5,
+          9.5,
+          6.0
+        ]
+      },
+      "specSize": {
+        "w": 9,
+        "h": 9.5,
+        "d": 12
+      },
+      "triangles": 5642,
+      "vertices": 11054,
+      "materials": 18,
+      "fileBytes": 622464,
+      "sha256": "2e374ea83ab650d8f147f56a7a9485288ed08c20f93067a26e6f8ddcbb1b5c54",
+      "emissiveMaterials": [
+        "lamp_warm",
+        "lantern",
+        "window_glass"
+      ],
+      "nodes": [
+        "old_street_house_a"
+      ],
+      "origin": "bottom-center",
+      "alignToGroundByBox3": true,
+      "notes": "騎樓正面朝 +Z；左右為平整側牆，可沿 X 每 9 m 並排。"
+    },
+    "old_street_house_b": {
+      "file": "old_street_house_b.glb",
+      "size": {
+        "w": 9.0,
+        "h": 11.0,
+        "d": 12.0
+      },
+      "bbox": {
+        "min": [
+          -4.5,
+          0.0,
+          -6.0
+        ],
+        "max": [
+          4.5,
+          11.0,
+          6.0
+        ]
+      },
+      "specSize": {
+        "w": 9,
+        "h": 11,
+        "d": 12
+      },
+      "triangles": 4188,
+      "vertices": 8346,
+      "materials": 23,
+      "fileBytes": 590440,
+      "sha256": "c2ccfdab6198f14a2e77cf017c8bd583e8547e24d061affe8300b2d7da91e818",
+      "emissiveMaterials": [
+        "lamp_warm",
+        "lantern",
+        "window_glass"
+      ],
+      "nodes": [
+        "old_street_house_b"
+      ],
+      "origin": "bottom-center",
+      "alignToGroundByBox3": true,
+      "notes": "騎樓正面朝 +Z；可沿 X 每 9 m 與 A 款交錯並排。"
+    },
+    "east_market": {
+      "file": "east_market.glb",
+      "size": {
+        "w": 20.0,
+        "h": 7.5,
+        "d": 16.0
+      },
+      "bbox": {
+        "min": [
+          -10.0,
+          0.0,
+          -8.0
+        ],
+        "max": [
+          10.0,
+          7.5,
+          8.0
+        ]
+      },
+      "specSize": {
+        "w": 20,
+        "h": 7.5,
+        "d": 16
+      },
+      "triangles": 7012,
+      "vertices": 14468,
+      "materials": 24,
+      "fileBytes": 782984,
+      "sha256": "62ffda26401cb27644ec51c4c27f99aa0c802c7c90e0b79932025332235fa7cd",
+      "emissiveMaterials": [
+        "lamp_warm",
+        "window_glass"
+      ],
+      "nodes": [
+        "east_market"
+      ],
+      "origin": "bottom-center",
+      "alignToGroundByBox3": true,
+      "notes": "市集入口與招牌朝 +Z。"
+    },
+    "soy_sauce_factory": {
+      "file": "soy_sauce_factory.glb",
+      "size": {
+        "w": 18.0,
+        "h": 8.0,
+        "d": 18.0
+      },
+      "bbox": {
+        "min": [
+          -9.0,
+          0.0,
+          -9.0
+        ],
+        "max": [
+          9.0,
+          8.0,
+          9.0
+        ]
+      },
+      "specSize": {
+        "w": 18,
+        "h": 8,
+        "d": 18
+      },
+      "triangles": 8497,
+      "vertices": 16081,
+      "materials": 21,
+      "fileBytes": 878712,
+      "sha256": "e93c01ceeec60f36f429f6d1019260a4bbbb9153e8a33418f55169a3557633a0",
+      "emissiveMaterials": [
+        "lamp_warm",
+        "lantern",
+        "window_glass"
+      ],
+      "nodes": [
+        "soy_sauce_factory"
+      ],
+      "origin": "bottom-center",
+      "alignToGroundByBox3": true,
+      "notes": "大門與「丸莊醬油」招牌朝 +Z，曬甕場在 +X 側。"
+    },
+    "butterfly_pavilion": {
+      "file": "butterfly_pavilion.glb",
+      "size": {
+        "w": 14.0,
+        "h": 6.0,
+        "d": 14.0
+      },
+      "bbox": {
+        "min": [
+          -7.0,
+          0.0,
+          -7.0
+        ],
+        "max": [
+          7.0,
+          6.0,
+          7.0
+        ]
+      },
+      "specSize": {
+        "w": 14,
+        "h": 6,
+        "d": 14
+      },
+      "triangles": 7946,
+      "vertices": 15836,
+      "materials": 24,
+      "fileBytes": 824572,
+      "sha256": "aa3bd5511b45918c7449068c5a882e0f0dd724da8d6b8a0ae45964c3a8d68af8",
+      "emissiveMaterials": [
+        "lamp_warm"
+      ],
+      "nodes": [
+        "butterfly_pavilion"
+      ],
+      "origin": "bottom-center",
+      "alignToGroundByBox3": true,
+      "notes": "蝶翼正面與公園名牌朝 +Z，圓形基座半徑 7 m，前後皆有開口可穿越。"
+    },
+    "player_scooter": {
+      "file": "player_scooter.glb",
+      "size": {
+        "w": 0.9,
+        "h": 1.55,
+        "d": 2.1
+      },
+      "bbox": {
+        "min": [
+          -0.45,
+          0.0,
+          -1.05
+        ],
+        "max": [
+          0.45,
+          1.55,
+          1.05
+        ]
+      },
+      "specSize": {
+        "w": 0.9,
+        "h": 1.55,
+        "d": 2.1
+      },
+      "triangles": 4802,
+      "vertices": 9511,
+      "materials": 27,
+      "fileBytes": 444856,
+      "sha256": "d59bca65242462ff4a09640cb9208c84d50319dc1004300651f32ac2a97d48e5",
+      "emissiveMaterials": [
+        "headlight",
+        "signal",
+        "taillight"
+      ],
+      "nodes": [
+        "wheel_front",
+        "wheel_rear",
+        "scooter_body",
+        "rider"
+      ],
+      "origin": "bottom-center",
+      "alignToGroundByBox3": true,
+      "notes": "車頭與騎士朝 +Z，輪胎底部在 Y=0。輪子是獨立節點，但節點原點在 (0,0,0)；要轉動輪子請以 wheelAxles 的座標為軸心、繞 X 軸旋轉。騎士節點 rider 可單獨隱藏。",
+      "wheelAxles": {
+        "wheel_front": [
+          0.0,
+          0.2354,
+          0.7578
+        ],
+        "wheel_rear": [
+          0.0,
+          0.2354,
+          -0.4982
+        ]
+      },
+      "wheelRadius": 0.2354
+    },
+    "local_farmer_uncle": {
+      "file": "local_farmer_uncle.glb",
+      "size": {
+        "w": 0.85,
+        "h": 1.72,
+        "d": 0.75
+      },
+      "bbox": {
+        "min": [
+          -0.425,
+          0.0,
+          -0.375
+        ],
+        "max": [
+          0.425,
+          1.72,
+          0.375
+        ]
+      },
+      "specSize": {
+        "w": 0.85,
+        "h": 1.72,
+        "d": 0.75
+      },
+      "triangles": 4416,
+      "vertices": 8377,
+      "materials": 2,
+      "fileBytes": 744756,
+      "sha256": "c7bce915a23bb03328ceb7c8f9cfa0e1fde5fdb5ea7f81502d070bfeec91736b",
+      "emissiveMaterials": [],
+      "nodes": [
+        "prop",
+        "arm_l",
+        "prop_r",
+        "arm_r",
+        "head",
+        "body",
+        "leg_r",
+        "leg_l"
+      ],
+      "origin": "bottom-center",
+      "alignToGroundByBox3": true,
+      "nodeOriginAtJoint": true,
+      "pivots": {
+        "body": [
+          -0.063,
+          0.0,
+          -0.041
+        ],
+        "arm_l": [
+          0.12,
+          1.222,
+          -0.046
+        ],
+        "prop": [
+          0.265,
+          0.756,
+          0.033
+        ],
+        "arm_r": [
+          -0.247,
+          1.222,
+          -0.046
+        ],
+        "prop_r": [
+          -0.334,
+          1.045,
+          0.215
+        ],
+        "head": [
+          -0.063,
+          1.319,
+          -0.041
+        ],
+        "leg_r": [
+          -0.146,
+          0.811,
+          -0.041
+        ],
+        "leg_l": [
+          0.019,
+          0.811,
+          -0.041
+        ]
+      },
+      "parents": {
+        "prop": "arm_l",
+        "prop_r": "arm_r",
+        "arm_l": "body",
+        "arm_r": "body",
+        "head": "body"
+      },
+      "notes": "高麗菜農阿伯，正面 +Z。prop＝左手竹籃（隨 arm_l），prop_r＝右手高麗菜（隨 arm_r）。節點原點就在關節上：直接改 arm_*.rotation.x、leg_*.rotation.x、head.rotation 即可，幾何不必再平移（與 player_scooter 的輪子不同）。左手在 +X。pivots 為模型座標。",
+      "carry": [
+        "arm_l",
+        "arm_r"
+      ]
+    },
+    "local_market_auntie": {
+      "file": "local_market_auntie.glb",
+      "size": {
+        "w": 0.8,
+        "h": 1.6,
+        "d": 0.7
+      },
+      "bbox": {
+        "min": [
+          -0.4,
+          0.0,
+          -0.35
+        ],
+        "max": [
+          0.4,
+          1.6,
+          0.35
+        ]
+      },
+      "specSize": {
+        "w": 0.8,
+        "h": 1.6,
+        "d": 0.7
+      },
+      "triangles": 4494,
+      "vertices": 7985,
+      "materials": 2,
+      "fileBytes": 732808,
+      "sha256": "7f64e0cdaee0fd01aa584fe848ccdb21b858f83b21d3eef98235f0898414b4d1",
+      "emissiveMaterials": [],
+      "nodes": [
+        "prop",
+        "arm_l",
+        "arm_r",
+        "head",
+        "body",
+        "leg_r",
+        "leg_l"
+      ],
+      "origin": "bottom-center",
+      "alignToGroundByBox3": true,
+      "nodeOriginAtJoint": true,
+      "pivots": {
+        "body": [
+          -0.032,
+          0.0,
+          -0.023
+        ],
+        "arm_l": [
+          0.138,
+          1.144,
+          -0.029
+        ],
+        "prop": [
+          0.268,
+          0.704,
+          0.096
+        ],
+        "arm_r": [
+          -0.202,
+          1.144,
+          -0.029
+        ],
+        "head": [
+          -0.032,
+          1.245,
+          -0.023
+        ],
+        "leg_r": [
+          -0.112,
+          0.766,
+          -0.023
+        ],
+        "leg_l": [
+          0.048,
+          0.766,
+          -0.023
+        ]
+      },
+      "parents": {
+        "prop": "arm_l",
+        "arm_l": "body",
+        "arm_r": "body",
+        "head": "body"
+      },
+      "notes": "市場阿姨，正面 +Z。prop＝左手茄芷袋（隨 arm_l），右手招手。節點原點就在關節上：直接改 arm_*.rotation.x、leg_*.rotation.x、head.rotation 即可，幾何不必再平移（與 player_scooter 的輪子不同）。左手在 +X。pivots 為模型座標。",
+      "carry": [
+        "arm_l"
+      ]
+    },
+    "local_temple_elder": {
+      "file": "local_temple_elder.glb",
+      "size": {
+        "w": 0.8,
+        "h": 1.68,
+        "d": 0.65
+      },
+      "bbox": {
+        "min": [
+          -0.4,
+          0.0,
+          -0.325
+        ],
+        "max": [
+          0.4,
+          1.68,
+          0.325
+        ]
+      },
+      "specSize": {
+        "w": 0.8,
+        "h": 1.68,
+        "d": 0.65
+      },
+      "triangles": 3744,
+      "vertices": 7438,
+      "materials": 3,
+      "fileBytes": 713252,
+      "sha256": "e455e1b5ec142d1be9f6da6e169146f8cb035bc80aaf531c721e3f287cf14b59",
+      "emissiveMaterials": [
+        "incense_ember"
+      ],
+      "nodes": [
+        "prop_l",
+        "arm_l",
+        "prop",
+        "arm_r",
+        "head",
+        "body",
+        "leg_r",
+        "leg_l"
+      ],
+      "origin": "bottom-center",
+      "alignToGroundByBox3": true,
+      "nodeOriginAtJoint": true,
+      "pivots": {
+        "body": [
+          -0.068,
+          0.0,
+          -0.079
+        ],
+        "arm_l": [
+          0.108,
+          1.238,
+          -0.085
+        ],
+        "prop_l": [
+          0.221,
+          0.992,
+          0.139
+        ],
+        "arm_r": [
+          -0.245,
+          1.238,
+          -0.085
+        ],
+        "prop": [
+          -0.252,
+          1.12,
+          0.199
+        ],
+        "head": [
+          -0.068,
+          1.336,
+          -0.079
+        ],
+        "leg_r": [
+          -0.147,
+          0.822,
+          -0.079
+        ],
+        "leg_l": [
+          0.011,
+          0.822,
+          -0.079
+        ]
+      },
+      "parents": {
+        "prop_l": "arm_l",
+        "prop": "arm_r",
+        "arm_l": "body",
+        "arm_r": "body",
+        "head": "body"
+      },
+      "notes": "福興宮廟口阿公，正面 +Z。prop＝右手線香（隨 arm_r），prop_l＝左手太平媽令旗（隨 arm_l）。節點原點就在關節上：直接改 arm_*.rotation.x、leg_*.rotation.x、head.rotation 即可，幾何不必再平移（與 player_scooter 的輪子不同）。左手在 +X。pivots 為模型座標。",
+      "carry": [
+        "arm_l",
+        "arm_r"
+      ]
+    },
+    "local_chief_warden": {
+      "file": "local_chief_warden.glb",
+      "size": {
+        "w": 0.85,
+        "h": 1.75,
+        "d": 0.75
+      },
+      "bbox": {
+        "min": [
+          -0.425,
+          0.0,
+          -0.375
+        ],
+        "max": [
+          0.425,
+          1.75,
+          0.375
+        ]
+      },
+      "specSize": {
+        "w": 0.85,
+        "h": 1.75,
+        "d": 0.75
+      },
+      "triangles": 4180,
+      "vertices": 8082,
+      "materials": 3,
+      "fileBytes": 736480,
+      "sha256": "1dd219c95fb6e64cb256d954ada7caafc91a0ddb7aedfde6d93009f996e823e7",
+      "emissiveMaterials": [
+        "baton_glow"
+      ],
+      "nodes": [
+        "prop_l",
+        "arm_l",
+        "prop",
+        "arm_r",
+        "head",
+        "body",
+        "leg_r",
+        "leg_l"
+      ],
+      "origin": "bottom-center",
+      "alignToGroundByBox3": true,
+      "nodeOriginAtJoint": true,
+      "pivots": {
+        "body": [
+          0.029,
+          0.0,
+          -0.12
+        ],
+        "arm_l": [
+          0.233,
+          1.267,
+          -0.126
+        ],
+        "prop_l": [
+          0.288,
+          1.183,
+          0.145
+        ],
+        "arm_r": [
+          -0.175,
+          1.267,
+          -0.126
+        ],
+        "prop": [
+          -0.374,
+          1.42,
+          -0.181
+        ],
+        "head": [
+          0.029,
+          1.373,
+          -0.12
+        ],
+        "leg_r": [
+          -0.059,
+          0.845,
+          -0.12
+        ],
+        "leg_l": [
+          0.117,
+          0.845,
+          -0.12
+        ]
+      },
+      "parents": {
+        "prop_l": "arm_l",
+        "prop": "arm_r",
+        "arm_l": "body",
+        "arm_r": "body",
+        "head": "body"
+      },
+      "notes": "熱血里長，正面 +Z。prop＝右手發光指揮棒（隨 arm_r），prop_l＝左手大聲公（隨 arm_l）。節點原點就在關節上：直接改 arm_*.rotation.x、leg_*.rotation.x、head.rotation 即可，幾何不必再平移（與 player_scooter 的輪子不同）。左手在 +X。pivots 為模型座標。",
+      "carry": [
+        "arm_l",
+        "arm_r"
+      ]
+    },
+    "escape_roadblock": {
+      "file": "escape_roadblock.glb",
+      "size": {
+        "w": 9.4,
+        "h": 2.3,
+        "d": 1.8
+      },
+      "bbox": {
+        "min": [
+          -4.7,
+          0.0,
+          -0.9
+        ],
+        "max": [
+          4.7,
+          2.3,
+          0.9
+        ]
+      },
+      "specSize": {
+        "w": 9.4,
+        "h": 2.3,
+        "d": 1.8
+      },
+      "triangles": 3298,
+      "vertices": 6032,
+      "materials": 9,
+      "fileBytes": 323196,
+      "sha256": "fd0bc034f9abaec815acdb00713d712a0e567ace3c743ab7a1efbd0b1e41bbe0",
+      "emissiveMaterials": [
+        "warning_light"
+      ],
+      "nodes": [
+        "light_l",
+        "barrier_l",
+        "light_r",
+        "barrier_r",
+        "sign",
+        "cones"
+      ],
+      "origin": "bottom-center",
+      "alignToGroundByBox3": true,
+      "nodeOriginAtJoint": true,
+      "pivots": {
+        "barrier_l": [
+          4.124,
+          0.0,
+          -0.018
+        ],
+        "light_l": [
+          2.423,
+          1.975,
+          -0.018
+        ],
+        "barrier_r": [
+          -4.124,
+          0.0,
+          -0.018
+        ],
+        "light_r": [
+          -2.423,
+          1.975,
+          -0.018
+        ],
+        "sign": [
+          0.0,
+          0.0,
+          -0.018
+        ],
+        "cones": [
+          0.0,
+          0.0,
+          -0.018
+        ]
+      },
+      "parents": {
+        "light_l": "barrier_l",
+        "light_r": "barrier_r"
+      },
+      "notes": "正面告示朝 +Z（背面同樣有字）。barrier_l／barrier_r 的原點在外側立柱地面，繞 Y 軸旋轉即可往兩側打開（往 -Z 開：barrier_l.rotation.y=-1.3、barrier_r.rotation.y=+1.3；反號則往 +Z 開），警示燈會跟著門走。sign 需另外移開或隱藏。變綠燈請把 warning_light 材質的 color 與 emissive 都改成綠色。"
+    },
+    "gta_sports_car": {
+      "file": "gta_sports_car.glb",
+      "size": {
+        "w": 2.0,
+        "h": 1.281,
+        "d": 4.4
+      },
+      "bbox": {
+        "min": [
+          -1.0,
+          -0.001,
+          -2.2
+        ],
+        "max": [
+          1.0,
+          1.28,
+          2.2
+        ]
+      },
+      "specSize": {
+        "w": 2,
+        "h": 1.28,
+        "d": 4.4
+      },
+      "triangles": 59742,
+      "vertices": 75414,
+      "materials": 26,
+      "fileBytes": 2965440,
+      "sha256": "20f347f298096531389ddf40c1ebb654784ec8295f0e02359d3769cabd3a6632",
+      "emissiveMaterials": [
+        "headlight",
+        "neon_cyan",
+        "neon_pink",
+        "screen",
+        "signal",
+        "taillight"
+      ],
+      "nodes": [
+        "body",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "origin": "bottom-center",
+      "alignToGroundByBox3": true,
+      "nodeOriginAtJoint": true,
+      "pivots": {
+        "body": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "wheel_fl": [
+          0.835,
+          0.335,
+          1.318
+        ],
+        "wheel_fr": [
+          -0.835,
+          0.335,
+          1.318
+        ],
+        "wheel_rl": [
+          0.835,
+          0.335,
+          -1.279
+        ],
+        "wheel_rr": [
+          -0.835,
+          0.335,
+          -1.279
+        ]
+      },
+      "parents": {},
+      "notes": "夕陽粉×電光紫雙門跑車（寫實重雕版），車牌 YUN-6666，車頭朝 +Z，輪胎底部 Y=0。neon_pink＝貫穿式尾燈，neon_cyan＝日行燈與霓虹飾條。四個輪子是獨立節點，節點原點就在輪軸：滾動改 wheel_*.rotation.x；前輪轉向請把 rotation.order 設成 \"YXZ\" 再改 rotation.y。左側在 +X。輪胎半徑 0.335。玻璃與燈殼（glass_*、lens_*）部分為半透明。",
+      "wheelAxles": {
+        "wheel_fl": [
+          0.835,
+          0.335,
+          1.318
+        ],
+        "wheel_fr": [
+          -0.835,
+          0.335,
+          1.318
+        ],
+        "wheel_rl": [
+          0.835,
+          0.335,
+          -1.279
+        ],
+        "wheel_rr": [
+          -0.835,
+          0.335,
+          -1.279
+        ]
+      },
+      "wheelRadius": 0.335
+    },
+    "gta_police_car": {
+      "file": "gta_police_car.glb",
+      "size": {
+        "w": 1.95,
+        "h": 1.551,
+        "d": 4.5
+      },
+      "bbox": {
+        "min": [
+          -0.975,
+          -0.001,
+          -2.25
+        ],
+        "max": [
+          0.975,
+          1.55,
+          2.25
+        ]
+      },
+      "specSize": {
+        "w": 1.95,
+        "h": 1.55,
+        "d": 4.5
+      },
+      "triangles": 60516,
+      "vertices": 75398,
+      "materials": 24,
+      "fileBytes": 2967564,
+      "sha256": "8b22a25d2a85ac96e8e337e5944f4a77898d915b496a4afe91b0611d659bad44",
+      "emissiveMaterials": [
+        "headlight",
+        "lens_red",
+        "screen",
+        "signal",
+        "siren_blue",
+        "siren_red",
+        "taillight"
+      ],
+      "nodes": [
+        "body",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "origin": "bottom-center",
+      "alignToGroundByBox3": true,
+      "nodeOriginAtJoint": true,
+      "pivots": {
+        "body": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "wheel_fl": [
+          0.79,
+          0.335,
+          1.4
+        ],
+        "wheel_fr": [
+          -0.79,
+          0.335,
+          1.4
+        ],
+        "wheel_rl": [
+          0.79,
+          0.335,
+          -1.33
+        ],
+        "wheel_rr": [
+          -0.79,
+          0.335,
+          -1.33
+        ]
+      },
+      "parents": {},
+      "notes": "雲林巡守警車（寫實重雕版），車牌 YUN-0110，車頭朝 +Z，輪胎底部 Y=0。siren_red 在左（+X）、siren_blue 在右（-X），交替調 emissiveIntensity 就會閃；taillight＝尾燈與煞車燈。四個輪子是獨立節點，節點原點就在輪軸：滾動改 wheel_*.rotation.x；前輪轉向請把 rotation.order 設成 \"YXZ\" 再改 rotation.y。左側在 +X。輪胎半徑 0.335。玻璃與燈殼（glass_*、lens_*）部分為半透明。",
+      "wheelAxles": {
+        "wheel_fl": [
+          0.79,
+          0.335,
+          1.4
+        ],
+        "wheel_fr": [
+          -0.79,
+          0.335,
+          1.4
+        ],
+        "wheel_rl": [
+          0.79,
+          0.335,
+          -1.33
+        ],
+        "wheel_rr": [
+          -0.79,
+          0.335,
+          -1.33
+        ]
+      },
+      "wheelRadius": 0.335
+    },
+    "gta_palm_neon": {
+      "file": "gta_palm_neon.glb",
+      "size": {
+        "w": 4.2,
+        "h": 8.5,
+        "d": 4.2
+      },
+      "bbox": {
+        "min": [
+          -2.1,
+          0.0,
+          -2.1
+        ],
+        "max": [
+          2.1,
+          8.5,
+          2.1
+        ]
+      },
+      "specSize": {
+        "w": 4.2,
+        "h": 8.5,
+        "d": 4.2
+      },
+      "triangles": 5236,
+      "vertices": 11174,
+      "materials": 11,
+      "fileBytes": 399568,
+      "sha256": "185339d010512d20e97f110ac9474735a58b88b2dace3041091ce4a57cd9027f",
+      "emissiveMaterials": [
+        "neon_cyan",
+        "neon_pink"
+      ],
+      "nodes": [
+        "palm"
+      ],
+      "origin": "bottom-center",
+      "alignToGroundByBox3": true,
+      "nodeOriginAtJoint": true,
+      "pivots": {
+        "palm": [
+          -0.015,
+          0.0,
+          -0.062
+        ]
+      },
+      "parents": {},
+      "notes": "霓虹棕櫚樹，花台中心在原點，碰撞半徑約 1.0。neon_pink／neon_cyan 為發光燈柱、燈圈與燈帶。"
+    },
+    "huwei_iron_bridge": {
+      "file": "huwei_iron_bridge.glb",
+      "size": {
+        "w": 7.5,
+        "h": 15.5,
+        "d": 28.0
+      },
+      "bbox": {
+        "min": [
+          -3.75,
+          -6.0,
+          -14.0
+        ],
+        "max": [
+          3.75,
+          9.5,
+          14.0
+        ]
+      },
+      "specSize": {
+        "w": 7.5,
+        "h": 15.5,
+        "d": 28
+      },
+      "triangles": 26164,
+      "vertices": 51712,
+      "materials": 10,
+      "fileBytes": 2539816,
+      "sha256": "f00c16a6069a7a9343bb687267e33894bc273d38507da41e4c4da81b74c80a9b",
+      "emissiveMaterials": [
+        "lamp_warm"
+      ],
+      "nodes": [
+        "huwei_iron_bridge"
+      ],
+      "origin": "deck-center",
+      "alignToGroundByBox3": false,
+      "notes": "虎尾鐵橋單跨鋼桁架，行進沿 Z 軸，橋面 Y=0、橋墩到 Y=-6。請勿用 Box3 貼地；每 28 m 拼接一跨。",
+      "deckY": 0,
+      "tileStep": 28,
+      "pierBottomY": -6
+    },
+    "huwei_sugar_factory": {
+      "file": "huwei_sugar_factory.glb",
+      "size": {
+        "w": 28.0,
+        "h": 26.0,
+        "d": 22.0
+      },
+      "bbox": {
+        "min": [
+          -14.0,
+          0.0,
+          -11.0
+        ],
+        "max": [
+          14.0,
+          26.0,
+          11.0
+        ]
+      },
+      "specSize": {
+        "w": 28,
+        "h": 26,
+        "d": 22
+      },
+      "triangles": 23861,
+      "vertices": 44889,
+      "materials": 32,
+      "fileBytes": 2734752,
+      "sha256": "f179035491efd46e47ead263fba995c8a84df890eb8765bc07688573f539ef25",
+      "emissiveMaterials": [
+        "fire_red",
+        "lamp_warm"
+      ],
+      "nodes": [
+        "huwei_sugar_factory"
+      ],
+      "origin": "bottom-center",
+      "alignToGroundByBox3": true,
+      "notes": "虎尾糖廠製糖工場與紅白煙囪，正面 +Z，含五分車軌道與甘蔗車廂。"
+    },
+    "huwei_joint_office": {
+      "file": "huwei_joint_office.glb",
+      "size": {
+        "w": 22.0,
+        "h": 18.0,
+        "d": 16.0
+      },
+      "bbox": {
+        "min": [
+          -11.0,
+          0.0,
+          -8.0
+        ],
+        "max": [
+          11.0,
+          18.0,
+          8.0
+        ]
+      },
+      "specSize": {
+        "w": 22,
+        "h": 18,
+        "d": 16
+      },
+      "triangles": 18294,
+      "vertices": 35392,
+      "materials": 24,
+      "fileBytes": 2450952,
+      "sha256": "947ba69fbe9549019501d0e6eb7e4391539f71203973dbe9a168f21c390ac008",
+      "emissiveMaterials": [
+        "fire_red",
+        "lamp_warm"
+      ],
+      "nodes": [
+        "huwei_joint_office"
+      ],
+      "origin": "bottom-center",
+      "alignToGroundByBox3": true,
+      "notes": "虎尾合同廳舍與白色瞭望塔，正面 +Z。"
+    },
+    "huwei_puppet_museum": {
+      "file": "huwei_puppet_museum.glb",
+      "size": {
+        "w": 24.0,
+        "h": 11.5,
+        "d": 18.0
+      },
+      "bbox": {
+        "min": [
+          -12.0,
+          0.0,
+          -9.0
+        ],
+        "max": [
+          12.0,
+          11.5,
+          9.0
+        ]
+      },
+      "specSize": {
+        "w": 24,
+        "h": 11.5,
+        "d": 18
+      },
+      "triangles": 28820,
+      "vertices": 56224,
+      "materials": 20,
+      "fileBytes": 3030832,
+      "sha256": "c001113b6c191bb3685c3176d8d0a8ba0c4769a3d4640c7a055813e3a60f9b3e",
+      "emissiveMaterials": [
+        "lamp_warm"
+      ],
+      "nodes": [
+        "huwei_puppet_museum"
+      ],
+      "origin": "bottom-center",
+      "alignToGroundByBox3": true,
+      "notes": "雲林布袋戲館（舊虎尾郡役所），正面 +Z，門廊車寄朝前。"
+    },
+    "huwei_hsr_station": {
+      "file": "huwei_hsr_station.glb",
+      "size": {
+        "w": 34.0,
+        "h": 14.0,
+        "d": 20.0
+      },
+      "bbox": {
+        "min": [
+          -17.0,
+          0.0,
+          -10.0
+        ],
+        "max": [
+          17.0,
+          14.0,
+          10.0
+        ]
+      },
+      "specSize": {
+        "w": 34,
+        "h": 14,
+        "d": 20
+      },
+      "triangles": 19512,
+      "vertices": 35051,
+      "materials": 17,
+      "fileBytes": 1922100,
+      "sha256": "0b7eb7a3883005024f648fb6287d5a1a86e65eb29b5260f111f8616cf420e88b",
+      "emissiveMaterials": [
+        "hall_glow",
+        "lamp_cool",
+        "sign_glow"
+      ],
+      "nodes": [
+        "huwei_hsr_station"
+      ],
+      "origin": "bottom-center",
+      "alignToGroundByBox3": true,
+      "notes": "高鐵雲林站，波浪屋頂與玻璃帷幕，正面 +Z。"
+    },
+    "freeway_etc_gantry": {
+      "file": "freeway_etc_gantry.glb",
+      "size": {
+        "w": 28.0,
+        "h": 9.5,
+        "d": 4.5
+      },
+      "bbox": {
+        "min": [
+          -14.0,
+          0.0,
+          -2.25
+        ],
+        "max": [
+          14.0,
+          9.5,
+          2.25
+        ]
+      },
+      "specSize": {
+        "w": 28,
+        "h": 9.5,
+        "d": 4.5
+      },
+      "triangles": 32202,
+      "vertices": 63184,
+      "materials": 16,
+      "fileBytes": 3049288,
+      "sha256": "9069a2bd7308f9ffa1aa50594918828cc12e4e737708303d9b5d21c803110fd4",
+      "emissiveMaterials": [
+        "etc_amber",
+        "etc_blue",
+        "led_board"
+      ],
+      "nodes": [
+        "freeway_etc_gantry"
+      ],
+      "origin": "bottom-center",
+      "alignToGroundByBox3": true,
+      "dims": [
+        28,
+        9.5,
+        4.5
+      ],
+      "front": "+Z",
+      "clearanceY": 6.015,
+      "roadClearHalfWidth": 12.9,
+      "notes": "國道一號 ETC 感應門架（北段 228K），行車沿 Z 軸，正反兩面都有標誌。|x|<12.9 m 範圍內橫樑與設備下緣淨空 6.015 m；塔柱只在 |x|=13～14 m，碰撞請只放在兩側塔柱，不要用整個外框。牌面內容固定：「北上 彰化」在 +X 側、「南下 西螺服務區‧虎尾」在 -X 側，只適合放在 228K，rotation.y=-0.232（依 freeway1_real.json 切線）。236K 請改用 freeway_etc_gantry_south.glb。etc_blue／etc_amber＝感應盒與警示燈，led_board＝電子看板。"
+    },
+    "freeway_service_area": {
+      "file": "freeway_service_area.glb",
+      "size": {
+        "w": 32.0,
+        "h": 9.5,
+        "d": 20.0
+      },
+      "bbox": {
+        "min": [
+          -16.0,
+          0.0,
+          -10.0
+        ],
+        "max": [
+          16.0,
+          9.5,
+          10.0
+        ]
+      },
+      "specSize": {
+        "w": 32,
+        "h": 9.5,
+        "d": 20
+      },
+      "triangles": 47670,
+      "vertices": 89131,
+      "materials": 34,
+      "fileBytes": 4276472,
+      "sha256": "a16328af75274e4fa6dbf3099d3e344f76beda84766437846d8d4068258f3134",
+      "emissiveMaterials": [
+        "hall_glow",
+        "sign_glow"
+      ],
+      "nodes": [
+        "freeway_service_area"
+      ],
+      "origin": "bottom-center",
+      "alignToGroundByBox3": true,
+      "dims": [
+        32,
+        9.5,
+        20
+      ],
+      "front": "+Z",
+      "notes": "西螺服務區，正面 +Z；主建築在 -X 側，加油島遮棚在 +X 側。正面朝主線擺放：北上廣場 rotation.y=-2.273，南下廣場 rotation.y=0.937。hall_glow＝室內燈光，sign_glow＝招牌。"
+    },
+    "freeway_semi_truck": {
+      "file": "freeway_semi_truck.glb",
+      "size": {
+        "w": 2.6,
+        "h": 3.9,
+        "d": 13.5
+      },
+      "bbox": {
+        "min": [
+          -1.3,
+          0.0,
+          -6.75
+        ],
+        "max": [
+          1.3,
+          3.9,
+          6.75
+        ]
+      },
+      "specSize": {
+        "w": 2.6,
+        "h": 3.9,
+        "d": 13.5
+      },
+      "triangles": 70237,
+      "vertices": 118265,
+      "materials": 32,
+      "fileBytes": 5169916,
+      "sha256": "f9ee1515c65a836aec5d9474da54ad7071ddfb37847f40d7e48873ab05fb82fb",
+      "emissiveMaterials": [
+        "headlight",
+        "marker_amber",
+        "signal",
+        "taillight"
+      ],
+      "nodes": [
+        "body",
+        "wheel_fl",
+        "wheel_ml",
+        "wheel_rl",
+        "wheel_fr",
+        "wheel_mr",
+        "wheel_rr"
+      ],
+      "origin": "bottom-center",
+      "alignToGroundByBox3": true,
+      "nodeOriginAtJoint": true,
+      "pivots": {
+        "body": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "wheel_fl": [
+          1.02,
+          0.52,
+          5.35
+        ],
+        "wheel_ml": [
+          0.915,
+          0.52,
+          2.35
+        ],
+        "wheel_rl": [
+          0.915,
+          0.52,
+          -4.75
+        ],
+        "wheel_fr": [
+          -1.02,
+          0.52,
+          5.35
+        ],
+        "wheel_mr": [
+          -0.915,
+          0.52,
+          2.35
+        ],
+        "wheel_rr": [
+          -0.915,
+          0.52,
+          -4.75
+        ]
+      },
+      "parents": {},
+      "dims": [
+        2.6,
+        3.9,
+        13.5
+      ],
+      "front": "+Z",
+      "wheelAxles": {
+        "wheel_fl": [
+          1.02,
+          0.52,
+          5.35
+        ],
+        "wheel_ml": [
+          0.915,
+          0.52,
+          2.35
+        ],
+        "wheel_rl": [
+          0.915,
+          0.52,
+          -4.75
+        ],
+        "wheel_fr": [
+          -1.02,
+          0.52,
+          5.35
+        ],
+        "wheel_mr": [
+          -0.915,
+          0.52,
+          2.35
+        ],
+        "wheel_rr": [
+          -0.915,
+          0.52,
+          -4.75
+        ]
+      },
+      "wheelRadius": 0.52,
+      "notes": "聯結貨櫃車，車頭 +Z，車牌 YUN-8899，輪胎底部 Y=0。六個車輪節點原點就在輪軸，滾動改 wheel_*.rotation.x；前輪轉向請把 rotation.order 設成 \"YXZ\" 再改 rotation.y。左側在 +X。輪胎半徑 0.52。headlight＝頭燈，taillight＝尾燈與煞車燈，marker_amber＝示寬燈。"
+    },
+    "freeway_etc_gantry_south": {
+      "file": "freeway_etc_gantry_south.glb",
+      "size": {
+        "w": 28.0,
+        "h": 9.5,
+        "d": 4.5
+      },
+      "bbox": {
+        "min": [
+          -14.0,
+          0.0,
+          -2.25
+        ],
+        "max": [
+          14.0,
+          9.5,
+          2.25
+        ]
+      },
+      "specSize": {
+        "w": 28,
+        "h": 9.5,
+        "d": 4.5
+      },
+      "triangles": 32202,
+      "vertices": 63184,
+      "materials": 16,
+      "fileBytes": 3043180,
+      "sha256": "6f7fc873f0e6d965d334dfa386a8f0710b4cb4798d8894acabee519f510a7c5d",
+      "emissiveMaterials": [
+        "etc_amber",
+        "etc_blue",
+        "led_board"
+      ],
+      "nodes": [
+        "freeway_etc_gantry_south"
+      ],
+      "origin": "bottom-center",
+      "alignToGroundByBox3": true,
+      "dims": [
+        28,
+        9.5,
+        4.5
+      ],
+      "front": "+Z",
+      "clearanceY": 6.015,
+      "roadClearHalfWidth": 12.9,
+      "notes": "國道一號 ETC 感應門架（南段 236K），行車沿 Z 軸，正反兩面都有標誌。|x|<12.9 m 範圍內橫樑與設備下緣淨空 6.015 m；塔柱只在 |x|=13～14 m，碰撞請只放在兩側塔柱，不要用整個外框。牌面內容固定：「北上 西螺‧彰化」在 +X 側、「南下 斗南‧嘉義」在 -X 側，只適合放在 236K，rotation.y=0.590（依 freeway1_real.json 切線）。228K 請改用 freeway_etc_gantry.glb。etc_blue／etc_amber＝感應盒與警示燈，led_board＝電子看板。"
+    }
+  }
+}

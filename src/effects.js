@@ -1,0 +1,39 @@
+// 駕駛特效：白色燒胎煙霧、後輪黑色胎痕
+import * as THREE from 'three';
+
+const VS = 'attribute float a; attribute float s; varying float va; varying float vd; void main(){ va=a; vec4 m=modelViewMatrix*vec4(position,1.0); vd=-m.z; gl_PointSize=min(420.0, s*620.0/max(0.8,-m.z)); gl_Position=projectionMatrix*m; }';
+const FS = `varying float va; varying float vd; uniform vec3 col; void main(){ vec2 q=gl_PointCoord-0.5; float d=length(q)*2.0; float k=smoothstep(1.0,0.1,d)*(0.82+0.18*sin(q.x*17.0+q.y*13.0)); float al=k*va*smoothstep(0.6,3.0,vd); if(al<0.004) discard; gl_FragColor=vec4(col*(0.86+0.2*(0.5-q.y)),al);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+export class Smoke {
+  constructor(scene, n = 520) {
+    this.n = n; this.i = 0; this.d = Array.from({ length: n }, () => ({ life: 0 })); this.p = new Float32Array(n * 3).fill(-999); this.a = new Float32Array(n); this.s = new Float32Array(n);
+    const g = (this.geo = new THREE.BufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(this.p, 3)); g.setAttribute('a', new THREE.BufferAttribute(this.a, 1)); g.setAttribute('s', new THREE.BufferAttribute(this.s, 1));
+    this.mat = new THREE.ShaderMaterial({ uniforms: { col: { value: new THREE.Color(1, 1, 1) } }, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false }); this.mesh = new THREE.Points(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 8; scene.add(this.mesh);
+  }
+  emit(x, y, z, vx, vz, size = 0.7, life = 1.5, alpha = 0.42) { const q = this.d[this.i]; this.i = (this.i + 1) % this.n; Object.assign(q, { x, y, z, vx, vy: 0.5 + Math.random() * 0.7, vz, size, life, max: life, alpha, grow: 1.5 + Math.random() * 1.3 }); }
+  /** 夜裡煙霧跟著環境變暗，仍保持偏白 */
+  tint(night) { this.mat.uniforms.col.value.setRGB(1, 0.97, 0.98).multiplyScalar(1.02 - night * 0.46); }
+  update(dt) {
+    let any = false; this.d.forEach((q, i) => { if (q.life <= 0) return; any = true; q.life -= dt; const k = Math.exp(-dt * 1.8); q.vx *= k; q.vz *= k; q.vy *= Math.exp(-dt * 0.7); q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.size += q.grow * dt; const u = Math.max(0, q.life / q.max); this.p[i * 3] = q.x; this.p[i * 3 + 1] = q.life > 0 ? q.y : -999; this.p[i * 3 + 2] = q.z; this.a[i] = q.alpha * u * Math.min(1, (1 - u) * 9); this.s[i] = q.size; });
+    this.mesh.visible = any; if (any) for (const k in this.geo.attributes) this.geo.attributes[k].needsUpdate = true;
+  }
+}
+
+/** 胎痕：環狀緩衝的長條四邊形，約 28 秒後淡掉 */
+export class Skids {
+  constructor(scene, n = 1500) {
+    this.n = n; this.i = 0; this.p = new Float32Array(n * 12); this.b = new Float32Array(n * 4).fill(-1e4); const idx = new Uint16Array(n * 6); for (let i = 0; i < n; i++) idx.set([0, 2, 1, 1, 2, 3].map((q) => q + i * 4), i * 6);
+    const g = (this.geo = new THREE.BufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(this.p, 3)); g.setAttribute('b', new THREE.BufferAttribute(this.b, 1)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+    this.mat = new THREE.ShaderMaterial({ uniforms: { t: { value: 0 } }, vertexShader: 'attribute float b; uniform float t; varying float v; void main(){ v=clamp(1.0-(t-b)/28.0,0.0,1.0); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }', fragmentShader: 'varying float v; void main(){ if(v<=0.0) discard; gl_FragColor=vec4(0.012,0.01,0.014,min(1.0,v*1.6)*0.62); }', transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+    this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 2; scene.add(this.mesh); this.last = [null, null]; this.count = 0;
+  }
+  /** 兩個後輪各接一段；on 為 false 就斷開 */
+  lay(on, x, y, z, h, w = 0.72) {
+    const c = Math.cos(h), s = Math.sin(h); [1, -1].forEach((k, j) => { if (!on) { this.last[j] = null; return; } const px = x + c * w * k, pz = z - s * w * k, o = this.last[j]; if (!o) { this.last[j] = { x: px, z: pz }; return; } const dx = px - o.x, dz = pz - o.z, d = Math.hypot(dx, dz); if (d < 0.35) return; if (d > 6) { this.last[j] = { x: px, z: pz }; return; }
+      const nx = (-dz / d) * 0.13, nz = (dx / d) * 0.13, i = this.i; this.i = (i + 1) % this.n; const a = o.e || [o.x + nx, o.z + nz, o.x - nx, o.z - nz], e = [px + nx, pz + nz, px - nx, pz - nz]; this.p.set([a[0], y, a[1], a[2], y, a[3], e[0], y, e[1], e[2], y, e[3]], i * 12); this.b.fill(this.now, i * 4, i * 4 + 4); this.last[j] = { x: px, z: pz, e }; this.count++; this.dirty = true; });
+  }
+  clear() { this.b.fill(-1e4); this.dirty = true; this.last = [null, null]; }
+  update(t) { this.now = t; this.mat.uniforms.t.value = t; if (this.dirty) { this.dirty = false; this.geo.attributes.position.needsUpdate = this.geo.attributes.b.needsUpdate = true; } }
+}
