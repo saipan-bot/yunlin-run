@@ -4,6 +4,8 @@ import { BOUNDS, BRIDGE, BRIDGES, FLOOD, FREEWAY, bridgeCoord, bridgePoint, deck
 import { walker } from './fallbacks.js';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), damp = THREE.MathUtils.damp, clamp = THREE.MathUtils.clamp;
+/** 玩家的鏡頭偏好，單人與雙人分割共用：視野角、拖曳靈敏度、震動 */
+export const VIEW = { fov: 58, sens: 1, shake: 1 };
 export const VIEWS = ['第三人稱', '第一人稱', '高空俯瞰'];
 
 export const BINDS = { f: ['KeyW', 'ArrowUp'], b: ['KeyS', 'ArrowDown'], l: ['KeyA', 'ArrowLeft'], r: ['KeyD', 'ArrowRight'], run: ['ShiftLeft', 'ShiftRight'], brake: ['Space'] };
@@ -21,7 +23,7 @@ export class Player {
   bind() {
     const el = this.dom; let drag = null;
     el.addEventListener('pointerdown', (e) => { drag = [e.clientX, e.clientY]; el.setPointerCapture?.(e.pointerId); });
-    el.addEventListener('pointermove', (e) => { if (!drag) return; this.yaw = wrap(this.yaw - (e.clientX - drag[0]) * 0.0052); this.orbit = THREE.MathUtils.clamp(this.orbit + (e.clientY - drag[1]) * 0.004, -0.35, 1.25); drag = [e.clientX, e.clientY]; this.idle = 0; });
+    el.addEventListener('pointermove', (e) => { if (!drag) return; this.yaw = wrap(this.yaw - (e.clientX - drag[0]) * 0.0052 * VIEW.sens); this.orbit = THREE.MathUtils.clamp(this.orbit + (e.clientY - drag[1]) * 0.004 * VIEW.sens, -0.35, 1.25); drag = [e.clientX, e.clientY]; this.idle = 0; });
     for (const n of ['pointerup', 'pointercancel']) el.addEventListener(n, () => (drag = null));
     el.addEventListener('wheel', (e) => { e.preventDefault(); this.dist = THREE.MathUtils.clamp(this.dist * (1 + Math.sign(e.deltaY) * 0.1), 4, 22); }, { passive: false });
   }
@@ -118,17 +120,17 @@ export class Player {
   }
   updateCamera(dt) {
     const p = this.pos, cam = this.camera, T = this.riding ? this.car.T : null, h = this.riding ? wrap(this.heading - this.drift * 0.55) : (this.heading0 ??= this.heading); if (this.riding) this.heading0 = this.heading; else if (this.idle > 2.5 && this.speed > 1 && this.view === 0) this.heading0 = wrap(this.heading0 + wrap(this.heading - this.heading0) * Math.min(1, dt * 0.7));
-    const pos = new THREE.Vector3(), look = new THREE.Vector3(); let fov = 58;
-    if (this.view === 1) { const a = this.heading + this.yaw, [eye, fw] = T ? T.eye : [1.6, 0.12]; pos.set(p.x + Math.sin(this.heading) * fw, p.y + eye, p.z + Math.cos(this.heading) * fw); const el = -(this.orbit - 0.3) * 0.9; look.set(pos.x + Math.sin(a) * Math.cos(el) * 10, pos.y + Math.sin(el) * 10, pos.z + Math.cos(a) * Math.cos(el) * 10); fov = 72; this.snap = true; }
-    else if (this.view === 2) { const a = h + this.yaw, D = 52 + this.dist * 3.6; pos.set(p.x - Math.sin(a) * D * 0.52, p.y + D, p.z - Math.cos(a) * D * 0.52); look.set(p.x + Math.sin(a) * 9, p.y, p.z + Math.cos(a) * 9); fov = 50; }
+    const pos = new THREE.Vector3(), look = new THREE.Vector3(); let fov = VIEW.fov;
+    if (this.view === 1) { const a = this.heading + this.yaw, [eye, fw] = T ? T.eye : [1.6, 0.12]; pos.set(p.x + Math.sin(this.heading) * fw, p.y + eye, p.z + Math.cos(this.heading) * fw); const el = -(this.orbit - 0.3) * 0.9; look.set(pos.x + Math.sin(a) * Math.cos(el) * 10, pos.y + Math.sin(el) * 10, pos.z + Math.cos(a) * Math.cos(el) * 10); fov = VIEW.fov + 14; this.snap = true; }
+    else if (this.view === 2) { const a = h + this.yaw, D = 52 + this.dist * 3.6; pos.set(p.x - Math.sin(a) * D * 0.52, p.y + D, p.z - Math.cos(a) * D * 0.52); look.set(p.x + Math.sin(a) * 9, p.y, p.z + Math.cos(a) * 9); fov = VIEW.fov - 8; }
     else {
       const a = h + this.yaw, el = this.orbit, D = this.dist * (1 + Math.min(0.22, Math.abs(this.speed) / 120)), ty = p.y + (this.riding ? 1.5 : 1.45); look.set(p.x + Math.sin(a) * 1.6, ty, p.z + Math.cos(a) * 1.6);
       let d = D; const ux = -Math.sin(a) * Math.cos(el), uz = -Math.cos(a) * Math.cos(el), uy = Math.sin(el); // 避免鏡頭穿牆
       for (let q = 1.2; q <= D; q += 0.6) if (this.world.colliders.inside(p.x + ux * q, p.z + uz * q, ty + uy * q, 0.35)) { d = Math.max(1.6, q - 0.7); break; }
       this.camD = d < (this.camD ?? D) || this.snap ? d : damp(this.camD, d, 3, dt); d = this.camD; pos.set(p.x + ux * d, ty + uy * d, p.z + uz * d);
-      const floor = this.onBridge ? 0.4 : heightAt(pos.x, pos.z, p.y) + 0.45; if (pos.y < floor) pos.y = floor; fov = 58 + Math.min(9, Math.max(0, Math.abs(this.speed) - 8) * 0.38) + Math.min(13, Math.max(0, Math.abs(this.speed) - 42) * 0.36) + (this.nosOn ? 7 : 0);
+      const floor = this.onBridge ? 0.4 : heightAt(pos.x, pos.z, p.y) + 0.45; if (pos.y < floor) pos.y = floor; fov = VIEW.fov + Math.min(9, Math.max(0, Math.abs(this.speed) - 8) * 0.38) + Math.min(13, Math.max(0, Math.abs(this.speed) - 42) * 0.36) + (this.nosOn ? 7 : 0);
     }
     if (this.snap) { this.camPos.copy(pos); this.camLook.copy(look); this.snap = false; } else { const k = 1 - Math.exp(-dt * (this.view === 2 ? 5 : 11)), q = 1 - Math.exp(-dt * 15); this.camPos.lerp(pos, k); this.camLook.lerp(look, q); }
-    cam.position.copy(this.camPos); if (this.shake > 0.01) { const q = this.shake * this.shake * 0.55; cam.position.x += (Math.random() - 0.5) * q; cam.position.y += (Math.random() - 0.5) * q; cam.position.z += (Math.random() - 0.5) * q; } cam.lookAt(this.camLook); if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = dt ? damp(cam.fov, fov, 5, dt) : fov; cam.updateProjectionMatrix(); }
+    cam.position.copy(this.camPos); if (this.shake * VIEW.shake > 0.01) { const q = this.shake * this.shake * 0.55 * VIEW.shake; cam.position.x += (Math.random() - 0.5) * q; cam.position.y += (Math.random() - 0.5) * q; cam.position.z += (Math.random() - 0.5) * q; } cam.lookAt(this.camLook); if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = dt ? damp(cam.fov, fov, 5, dt) : fov; cam.updateProjectionMatrix(); }
   }
 }

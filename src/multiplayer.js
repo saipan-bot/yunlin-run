@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { FREEWAY, fwAt, fwPos, fwZ } from './geo.js';
 import { walker } from './fallbacks.js';
 import { FONT } from './textures.js';
-import { BINDS, Player } from './player.js';
+import { BINDS, Player, VIEW } from './player.js';
 
 const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const LIB = ['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'], SRI = 'sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR';
@@ -223,7 +223,7 @@ export class Multi {
   down(c, P) { if (this.G.p2 && KEYS2.has(c)) this.G.p2.keys.add(c); else P.keys.add(c); }
   // ---------- 同機雙人 ----------
   twoP() {
-    const G = this.G; if (G.p2) return; if (G.state === 'dialog') G.closeDialog(); this.leave(); $('lobby').classList.remove('on'); G.start('free', false, true); const A = G.player, cam = new THREE.PerspectiveCamera(58, 1, 0.1, 100); cam.near = G.camera.near; cam.far = G.camera.far;
+    const G = this.G; if (G.p2) return; if (G.state === 'dialog') G.closeDialog(); this.leave(); $('lobby').classList.remove('on'); G.start('free', false, true); const A = G.player, cam = new THREE.PerspectiveCamera(VIEW.fov, 1, 0.1, 100); cam.near = G.camera.near; cam.far = G.camera.far;
     const B = new Player(G.scene, cam, G.world, document.createElement('div')); G.scene.remove(B.lamp, B.lampT, B.walker); B.walker = G.figs[1]; B.riding = false; B.last = null; B.events = { bump: (v, w, c) => G.bump(v, w, c, B), step: () => G.sound.step(), smash: (c) => G.smash(c, B), crash: (n, w, c, a) => G.damage.crash(B, n, w, c, a) };
     A.binds = { f: ['KeyW'], b: ['KeyS'], l: ['KeyA'], r: ['KeyD'], run: ['ShiftLeft'], brake: ['Space'] }; B.binds = { f: ['ArrowUp'], b: ['ArrowDown'], l: ['ArrowLeft'], r: ['ArrowRight'], run: ['ShiftRight', 'KeyL'], brake: ['ControlRight', 'Slash'] };
     const p = G.missions.byId.ic230, [x, z] = p.spawn, h = p.heading; [[A, 1.9, COLORS[0]], [B, -1.9, COLORS[1]]].forEach(([P, o, col]) => { const X = x + Math.cos(h) * o, Z = z - Math.sin(h) * o, v = G.fleet.make('sports', X, Z, h); P.place(X, Z, h); v.repaint(col); P.riding = false; P.car = null; G.p2 = P === B ? B : G.p2; P.enter(v); P.heal(); P.snap = true; });
@@ -234,7 +234,7 @@ export class Multi {
   endSplit() {
     const G = this.G, B = G.p2; if (!B) return; this.race.stop(); if (B.riding) B.leaveCar(); G.p2 = null; G.player.binds = BINDS; G.fleet.eyes = null; document.body.classList.remove('two'); $('split').hidden = true; G.renderer.setScissorTest(false); G.resize(); G.nav = null;
   }
-  menu() { const G = this.G; if (!G.p2 || G.state !== 'play') return; G.p2.keys.clear(); G.dialog('<small>雙人分割畫面</small><h2>休息一下</h2><p class="soft">兩位玩家都暫停中。</p>', '繼續遊戲', 0, { more: [['🏁 國道衝刺賽', () => { G.closeDialog(); this.raceKey(); }], ['↩️ 兩人回到西螺交流道', () => { G.closeDialog(); this.endSplit(); this.twoP(); }], ['🏠 回標題畫面', () => G.toTitle()]] }); }
+  menu() { const G = this.G; if (!G.p2 || G.state !== 'play') return; G.p2.keys.clear(); G.dialog('<small>雙人分割畫面</small><h2>休息一下</h2><p class="soft">兩位玩家都暫停中。</p>', '繼續遊戲', 0, { more: [['🏁 國道衝刺賽', () => { G.closeDialog(); this.raceKey(); }], ['↩️ 兩人回到西螺交流道', () => { G.closeDialog(); this.endSplit(); this.twoP(); }], ['⚙️ 遊戲設定', () => G.settings.open()], ['🏠 回標題畫面', () => G.toTitle()]] }); }
   split(real, dt, play) {
     const G = this.G, B = G.p2, A = G.player; if (!play) B.speed *= Math.exp(-real * 4); B.update(dt, play && !this.frozen); G.fumes(B, false); B.updateCamera(real); if (this.hudN++ % 4) return;
     [[A, 'p1', 'F'], [B, 'p2', 'Enter']].forEach(([P, k, key]) => {

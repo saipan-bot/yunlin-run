@@ -2,26 +2,31 @@
 import { Radio, STATIONS } from './radio.js';
 
 export class Sound {
-  constructor() { this.muted = localStorage.getItem('xiluo3d.muted') === '1'; this.ctx = null; this.station = 0; }
+  constructor() { this.muted = localStorage.getItem('xiluo3d.muted') === '1'; this.ctx = null; this.station = 0; this.vol = { master: 1, sfx: 1, music: 1 }; }
   /** 切換電台：回傳目前頻道 */
   tune(i = this.station + 1) { this.station = i % STATIONS.length; this.radio?.set(this.station); this.burst(0, 0.16, 0.3, 5200); return STATIONS[this.station]; }
   start() {
     if (this.ctx) { this.ctx.resume(); return; }
     const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
-    const c = (this.ctx = new A()); this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : 0.7; const comp = c.createDynamicsCompressor(); this.master.connect(comp).connect(c.destination);
+    const c = (this.ctx = new A()); this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : 0.7 * this.vol.master; const comp = c.createDynamicsCompressor(); this.master.connect(comp).connect(c.destination); this.sfx = c.createGain(); this.sfx.gain.value = this.vol.sfx; this.sfx.connect(this.master); this.music = c.createGain(); this.music.gain.value = this.vol.music; this.music.connect(this.master);
     // 引擎：兩個低頻振盪器＋濾波
-    this.eg = c.createGain(); this.eg.gain.value = 0; this.ef = c.createBiquadFilter(); this.ef.type = 'lowpass'; this.ef.frequency.value = 300; this.o1 = c.createOscillator(); this.o1.type = 'sawtooth'; this.o2 = c.createOscillator(); this.o2.type = 'square'; const g2 = c.createGain(); g2.gain.value = 0.4; this.o1.connect(this.ef); this.o2.connect(g2).connect(this.ef); this.ef.connect(this.eg).connect(this.master); this.o1.start(); this.o2.start();
+    this.eg = c.createGain(); this.eg.gain.value = 0; this.ef = c.createBiquadFilter(); this.ef.type = 'lowpass'; this.ef.frequency.value = 300; this.o1 = c.createOscillator(); this.o1.type = 'sawtooth'; this.o2 = c.createOscillator(); this.o2.type = 'square'; const g2 = c.createGain(); g2.gain.value = 0.4; this.o1.connect(this.ef); this.o2.connect(g2).connect(this.ef); this.ef.connect(this.eg).connect(this.sfx); this.o1.start(); this.o2.start();
     // 風聲／河水：濾波噪音
     const n = c.createBuffer(1, c.sampleRate * 3, c.sampleRate), d = n.getChannelData(0); let b = 0; for (let i = 0; i < d.length; i++) { b = 0.97 * b + 0.03 * (Math.random() * 2 - 1); d[i] = b * 3; } this.noise = n;
-    const s = c.createBufferSource(); s.buffer = n; s.loop = true; this.wf = c.createBiquadFilter(); this.wf.type = 'bandpass'; this.wf.frequency.value = 500; this.wf.Q.value = 0.4; this.wg = c.createGain(); this.wg.gain.value = 0.05; s.connect(this.wf).connect(this.wg).connect(this.master); s.start(); this.nextBird = 2;
+    const s = c.createBufferSource(); s.buffer = n; s.loop = true; this.wf = c.createBiquadFilter(); this.wf.type = 'bandpass'; this.wf.frequency.value = 500; this.wf.Q.value = 0.4; this.wg = c.createGain(); this.wg.gain.value = 0; s.connect(this.wf).connect(this.wg).connect(this.sfx); s.start(); this.nextBird = 2;
     // 警笛、甩尾與氮氣：持續音源，用音量開關
-    this.sg = c.createGain(); this.sg.gain.value = 0; this.so = c.createOscillator(); this.so.type = 'triangle'; this.so.frequency.value = 760; const lf = c.createOscillator(), lg = c.createGain(); lf.type = 'sine'; lf.frequency.value = 0.42; lg.gain.value = 330; lf.connect(lg).connect(this.so.frequency); this.so.connect(this.sg).connect(this.master); this.so.start(); lf.start();
-    const loop = (type, f, q) => { const a = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); a.buffer = this.hiss ||= (() => { const h = c.createBuffer(1, c.sampleRate, c.sampleRate), e = h.getChannelData(0); for (let i = 0; i < e.length; i++) e[i] = Math.random() * 2 - 1; return h; })(); a.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; a.connect(b).connect(g).connect(this.master); a.start(); return g; }; this.kg = loop('bandpass', 1150, 5); this.ng = loop('bandpass', 2600, 0.7);
-    this.radio = new Radio(c, this.master, n); this.radio.set(this.station);
+    this.sg = c.createGain(); this.sg.gain.value = 0; this.so = c.createOscillator(); this.so.type = 'triangle'; this.so.frequency.value = 760; const lf = c.createOscillator(), lg = c.createGain(); lf.type = 'sine'; lf.frequency.value = 0.42; lg.gain.value = 330; lf.connect(lg).connect(this.so.frequency); this.so.connect(this.sg).connect(this.sfx); this.so.start(); lf.start();
+    const loop = (type, f, q) => { const a = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); a.buffer = this.hiss ||= (() => { const h = c.createBuffer(1, c.sampleRate, c.sampleRate), e = h.getChannelData(0); for (let i = 0; i < e.length; i++) e[i] = Math.random() * 2 - 1; return h; })(); a.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; a.connect(b).connect(g).connect(this.sfx); a.start(); return g; }; this.kg = loop('bandpass', 1150, 5); this.ng = loop('bandpass', 2600, 0.7);
+    this.radio = new Radio(c, this.music, n); this.radio.set(this.station);
   }
-  toggle() { this.muted = !this.muted; localStorage.setItem('xiluo3d.muted', this.muted ? '1' : '0'); if (this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : 0.7, this.ctx.currentTime, 0.05); return this.muted; }
-  tone(f, at = 0, dur = 0.4, vol = 0.15, type = 'sine', to) { if (!this.ctx) return; const c = this.ctx, t = c.currentTime + at, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g).connect(this.master); o.start(t); o.stop(t + dur + 0.05); }
-  burst(at, dur, vol, freq) { if (!this.ctx) return; const c = this.ctx, t = c.currentTime + at, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; f.type = 'lowpass'; f.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(f).connect(g).connect(this.master); s.start(t, Math.random()); s.stop(t + dur); }
+  /** 靜音只關總開關，三個音量都留著，取消後就恢復 */
+  setMuted(on) { this.muted = on; this.setVolume('master', this.vol.master); }
+  /** 音量 0~1：master 主音量、sfx 音效、music 電台 */
+  setVolume(k, x) { this.vol[k] = x; if (this.ctx) this[k].gain.setTargetAtTime(k === 'master' ? (this.muted ? 0 : 0.7 * x) : x, this.ctx.currentTime, 0.04); }
+  /** 調音量時的試聽音，拖曳中最多每 0.16 秒一次 */
+  test() { const t = performance.now(); if (t - (this.testAt || 0) < 160) return; this.testAt = t; this.tone(660, 0.03, 0.16, 0.2, 'triangle'); this.tone(990, 0.03, 0.12, 0.08); }
+  tone(f, at = 0, dur = 0.4, vol = 0.15, type = 'sine', to) { if (!this.ctx) return; const c = this.ctx, t = c.currentTime + at, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g).connect(this.sfx); o.start(t); o.stop(t + dur + 0.05); }
+  burst(at, dur, vol, freq) { if (!this.ctx) return; const c = this.ctx, t = c.currentTime + at, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; f.type = 'lowpass'; f.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(f).connect(g).connect(this.sfx); s.start(t, Math.random()); s.stop(t + dur); }
   bell(f = 523, at = 0) { for (const [r, v, d] of [[1, 0.16, 2.2], [2.01, 0.08, 1.5], [2.76, 0.06, 1], [5.4, 0.025, 0.5]]) this.tone(f * r, at, d, v); }
   checkin() { [523, 659, 784, 1047].forEach((f, i) => this.bell(f, i * 0.13)); }
   festival() { [392, 440, 523, 587, 659, 784, 880, 1047].forEach((f, i) => this.bell(f, i * 0.16)); for (let i = 0; i < 9; i++) { this.tone(700, 0.6 + i * 0.55, 0.5, 0.03, 'sine', 1900); this.burst(1.1 + i * 0.55, 1.1, 0.8, 900); } for (let i = 0; i < 12; i++) { this.tone(150, i * 0.28, 0.25, 0.32, 'sine', 65); } }

@@ -9,7 +9,7 @@ import { World } from './world.js';
 import { walker } from './fallbacks.js';
 import { Skids, Smoke } from './effects.js';
 import { Sky, TIMES } from './sky.js';
-import { Player, VIEWS } from './player.js';
+import { Player, VIEW, VIEWS } from './player.js';
 import { Traffic } from './traffic.js';
 import { Fleet } from './vehicles.js';
 import { Wanted } from './wanted.js';
@@ -22,6 +22,7 @@ import { Locals } from './locals.js';
 import { kmAt } from './freeway.js';
 import { Multi } from './multiplayer.js';
 import { Damage, stageOf } from './damage.js';
+import { Settings } from './settings.js';
 import { Escape, PAY, PRIZE, ROUTES, SIDE_NAME, START, clock } from './escape.js';
 
 const $ = (id) => document.getElementById(id), CASH = 'yunlin.cash', clamp = THREE.MathUtils.clamp, WEB = !!globalThis.__XILUO_WEB;
@@ -53,7 +54,7 @@ class Game {
     this.townMap = new TownMapUI(this.view, $('map'), { player: () => this.player, state: () => this.mapState(), select: (p) => this.mapCard(p), pin: (q) => this.dropPin(q) });
     this.lights = Array.from({ length: 4 }, () => { const l = new THREE.PointLight(0xffc27a, 0, 26, 1.5); this.scene.add(l); return l; });
     this.smoke = new Smoke(this.scene); this.skids = new Skids(this.scene); this.damage = new Damage(this); this.makeNavRibbon(); this.spawn(); this.bindInput(); this.buildPlaceList(); this.multi = new Multi(this); this.resize(); addEventListener('resize', () => this.resize());
-    this.syncMute(); this.preview();
+    this.settings = new Settings(this); this.preview();
     progress(0.97, '暖車中…'); await tick(); this.step(0.016); const cool = this.damage.warm(); r.compile(this.scene, this.camera); cool(); r.render(this.scene, this.camera);
     progress(1, '準備完成'); $('loading').hidden = true; $('ready').hidden = false; $('startE').focus();
     this.last = performance.now(); r.setAnimationLoop((t) => this.frame(t));
@@ -67,21 +68,21 @@ class Game {
   /** 另一位主角留在原地等你 */
   placeBuddy() { const i = 1 - this.hero, s = this.slots[i], g = this.figs[i]; g.position.set(s.x, heightAt(s.x, s.z), s.z); g.rotation.y = s.h; g.visible = true; for (const l of g.userData.limbs) l.rotation.x = 0; $('gname').textContent = `${HEROES[this.hero].icon} ${HEROES[this.hero].name}`; }
   get buddy() { return this.slots[1 - this.hero]; }
-  resize() { const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(this.pr); this.renderer.setSize(w, h); for (const c of this.p2 ? [this.camera, this.p2.camera] : [this.camera]) { c.aspect = (this.p2 ? w / 2 : w) / h; c.updateProjectionMatrix(); } }
+  resize() { this.due = 0; const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(this.pr); this.renderer.setSize(w, h); for (const c of this.p2 ? [this.camera, this.p2.camera] : [this.camera]) { c.aspect = (this.p2 ? w / 2 : w) / h; c.updateProjectionMatrix(); } }
   tint() { this.world.setAtmosphere(this.sky.cur.night, this.sky.cur.hor, this.sky.cur.mid); }
 
   // ── 模式 ──
   /** 標題畫面：夕陽下被封鎖的大橋 */
   preview() { this.mode = 'free'; this.state = 'title'; this.slow = 1; this.nav = this.pin = null; this.setChase(0); this.hideBig(); document.body.classList.remove('playing', 'esc', 'cine', 'hurt'); $('title').classList.remove('off'); this.missions.setMode(false); this.missions.aim(null); this.wanted.reset(); this.stars(); this.escape.leave(this.player, true); this.sky.set(0); this.sky.update(9, this.time, this.gateEye, this.camera); this.tint(); this.syncTime(); this.dropRoute(); const m = this.missions, b = this.escape.best(), has = m.done || m.kites.size; $('restart').hidden = !has; $('resume').innerHTML = [b && `🏆 逃離最佳紀錄 ${clock(b.used)}（${b.grade} 級）`, this.cash > 0 && `💵 現金 ${money(this.cash)}`, has && `🧧 地標 ${m.done}／${MISSIONS.length}，風箏 ${m.kites.size}／12`].filter(Boolean).join('　'); }
   start(mode, reset, two) {
-    if (!two) this.multi.endSplit();
+    if (!two) this.multi.endSplit(); this.settings.close(true);
     const P = this.player, esc = mode === 'escape'; this.mode = mode; this.slow = 1; this.nav = this.pin = null; this.dlg = (this.dlg || 0) + 1; this.pending = false; this.cutT = 0; this.stopT = 0; this.cool = {}; this.missions.queue = []; this.setChase(0); this.hideBig(); this.sound.start(); this.sound.click(); $('dialog').classList.remove('on'); $('title').classList.add('off'); $('toasts').innerHTML = ''; this.sub(''); document.body.classList.remove('cine', 'hurt'); document.body.classList.toggle('esc', esc); document.body.classList.add('playing'); P.keys.clear(); P.view = 0; document.activeElement?.blur(); this.state = 'play';
     if (esc) this.missions.setMode(false); else if (reset) { this.missions.reset(); this.addCash(-this.cash, true); } this.spawn(); this.sky.set(0); this.stars();
     if (esc) { this.escape.begin(P); this.escape.grace = 7; this.sub('大橋封鎖了。挑一台車，先去<b>延平老街</b>拿捷徑圖，或按 <b>G</b> 換小涵走虎尾南線，也能上<b>國道一號</b>往北衝。', 8); } else { this.escape.leave(P); this.escape.decoys = 5; this.missions.setMode(true); $('decoys').textContent = `×${this.escape.decoys}`; this.sub('歡迎來到<b>雲林</b>。從西螺大橋到高鐵站，車隨你開，里長看得到你。', 6); }
-    this.toast('按 <kbd>F</kbd> 搶上旁邊的霓虹超跑或小綿羊'); this.syncTime(); this.updateRoute(true); if (!this.hinted) { this.hinted = true; setTimeout(() => $('hints').classList.add('min'), 40000); }
+    this.toast('按 <kbd>F</kbd> 搶上旁邊的霓虹超跑或小綿羊'); this.syncTime(); this.updateRoute(true); if (!this.hinted) { this.hinted = true; setTimeout(() => this.settings.tuckHints(), 40000); }
   }
-  pause() { if (this.state !== 'play' || this.pending) return; if (this.p2) return this.multi.menu(); const esc = this.mode === 'escape'; this.dialog(`<small>逃離雲林：西螺 × 虎尾</small><h2>${esc ? '逃離暫停中' : '休息一下'}</h2><p class="soft">${esc ? `剩餘 ${clock(this.escape.time)}，目前階段 ${this.escape.stage + 1}／${this.escape.list.length}（${SIDE_NAME[this.escape.side]}）` : `現金 ${money(this.cash)}　地標 ${this.missions.done}／${MISSIONS.length}　風箏 ${this.missions.kites.size}／12`}</p>`, '繼續遊戲', 0, { more: [...(esc ? [['🔁 重新逃離', () => this.start('escape')], ['🌆 改玩自由模式', () => this.start('free')]] : [['🌴 改玩雙城主線', () => this.start('escape')]]), [this.multi.on ? `🌐 房間 ${this.multi.code}` : '🌐 線上連線', () => { this.closeDialog(); this.multi.open(); }], ['🎮 雙人分割畫面', () => this.multi.twoP()], [this.multi.on ? '🏠 離開房間，回標題' : '🏠 回標題畫面', () => this.toTitle()]] }); }
-  toTitle() { this.multi.leave(); this.multi.endSplit(); $('dialog').classList.remove('on'); this.player.keys.clear(); this.spawn(); this.preview(); }
+  pause() { if (this.state !== 'play' || this.pending) return; if (this.p2) return this.multi.menu(); const esc = this.mode === 'escape'; this.dialog(`<small>逃離雲林：西螺 × 虎尾</small><h2>${esc ? '逃離暫停中' : '休息一下'}</h2><p class="soft">${esc ? `剩餘 ${clock(this.escape.time)}，目前階段 ${this.escape.stage + 1}／${this.escape.list.length}（${SIDE_NAME[this.escape.side]}）` : `現金 ${money(this.cash)}　地標 ${this.missions.done}／${MISSIONS.length}　風箏 ${this.missions.kites.size}／12`}</p>`, '繼續遊戲', 0, { more: [...(esc ? [['🔁 重新逃離', () => this.start('escape')], ['🌆 改玩自由模式', () => this.start('free')]] : [['🌴 改玩雙城主線', () => this.start('escape')]]), [this.multi.on ? `🌐 房間 ${this.multi.code}` : '🌐 線上連線', () => { this.closeDialog(); this.multi.open(); }], ['🎮 雙人分割畫面', () => this.multi.twoP()], ['⚙️ 遊戲設定', () => this.settings.open()], [this.multi.on ? '🏠 離開房間，回標題' : '🏠 回標題畫面', () => this.toTitle()]] }); }
+  toTitle() { this.settings.close(true); this.multi.leave(); this.multi.endSplit(); $('dialog').classList.remove('on'); this.player.keys.clear(); this.spawn(); this.preview(); }
   setChase(k) { document.body.classList.toggle('chased', k > 0); if (k > 0) document.body.style.setProperty('--beat', `${(1.05 - k * 0.6).toFixed(2)}s`); }
 
   // ── 現金、通緝、傷害 ──
@@ -94,7 +95,7 @@ class Game {
   hurt(d, by, P = this.player) { if (this.multi.calm) { P.hurt(d * 0.35); P.hp = Math.max(25, P.hp); if (P === this.player && !this.p2) this.flashRed(); return; } const esc = this.mode === 'escape'; if (this.state !== 'play' || (esc && this.escape.over)) return; if (!P.riding || P.type === 'scooter') d *= 1.25; const dead = P.hurt(d); this.lastHurt = this.time; this.flashRed(); if (dead) esc ? this.escape.finish(false, 'wasted', by && { name: by, K: { label: this.area } }, P) : this.freeFail('wasted', by); }
   busted(by) { const e = this.escape; if (this.state !== 'play') return; if (this.mode === 'escape') { if (!e.over) e.finish(false, 'busted', { name: by, K: { label: this.area } }, this.player); } else this.freeFail('busted', by); }
   flashRed() { document.body.classList.add('hurt'); clearTimeout(this.redT); this.redT = setTimeout(() => document.body.classList.remove('hurt'), 380); }
-  sparks(x, y, z) { const c = new THREE.Color('#ffb84d'); for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28, v = 3 + Math.random() * 7; this.missions.fx.emit(x, y, z, Math.cos(a) * v, 1 + Math.random() * 5, Math.sin(a) * v, c, 0.45, 14); } }
+  sparks(x, y, z) { const c = new THREE.Color('#ffb84d'); for (let i = 0, n = Math.round(26 * (this.fxRate ?? 1)); i < n; i++) { const a = Math.random() * 6.28, v = 3 + Math.random() * 7; this.missions.fx.emit(x, y, z, Math.cos(a) * v, 1 + Math.random() * 5, Math.sin(a) * v, c, 0.45, 14); } }
   /** 大貨車撞開警車 */
   smash(c, P) { const e = Math.abs(P.speed) * 3; this.damage.hit(c, 14 + e * 0.32, P.pos.x - c.x > 0 ? 0.7 : -0.7, P.pos.z - c.z > 0 ? 0.7 : -0.7, e); this.damage.hit(P.car, 8 + e * 0.12, Math.sin(P.heading), Math.cos(P.heading), e); this.sound.crash(0.9); this.sparks(c.x, c.pos.y + 0.8, c.z); P.shake = Math.min(1, P.shake + 0.4); if (c.type === 'police') { this.toast('🚛 撞開警車！'); this.wanted.add(1, 'ram', '衝撞巡守警車', 9); } }
   bump(v, what, car, P = this.player) {
@@ -195,15 +196,15 @@ class Game {
   bindInput() {
     const block = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab']), P = this.player;
     addEventListener('keydown', (e) => {
-      if (/INPUT|TEXTAREA/.test(e.target.tagName)) return; const c = e.code; if ((e.ctrlKey && !(this.p2 && c === 'ControlRight')) || e.metaKey || e.altKey) { if (!this.p2 || c === 'KeyW') return; } if (this.state === 'lobby') { if (c === 'Escape') this.multi.close(); return; }
+      if (this.settings?.on) return; if (/INPUT|TEXTAREA/.test(e.target.tagName)) return; const c = e.code; if ((e.ctrlKey && !(this.p2 && c === 'ControlRight')) || e.metaKey || e.altKey) { if (!this.p2 || c === 'KeyW') return; } if (this.state === 'lobby') { if (c === 'Escape') this.multi.close(); return; }
       if (this.state === 'title') return; if (this.state === 'end') { if (!e.repeat && this.bigOk && c === 'KeyR') this.bigOk(); return; } if (this.state === 'dialog') { if (!e.repeat && !this.dopt?.hard && ['KeyE', 'Escape'].includes(c)) this.closeDialog(); return; }
       if (this.state === 'play' && (block.has(c) || (this.p2 && ['Slash', 'Enter', 'Quote'].includes(c)))) e.preventDefault(); if (this.state === 'play') this.multi.down(c, P); if (e.repeat) return;
       if (c === 'KeyM') this.toggleMap(); else if (c === 'Escape') this.state === 'map' ? this.toggleMap(false) : this.pause(); else if (this.state === 'play') this.action(c);
     });
     addEventListener('keyup', (e) => { P.keys.delete(e.code); this.p2?.keys.delete(e.code); }); addEventListener('blur', () => { P.keys.clear(); this.p2?.keys.clear(); }); document.addEventListener('visibilitychange', () => { this.last = performance.now(); if (this.sound.ctx) document.hidden ? this.sound.ctx.suspend() : this.sound.ctx.resume(); });
     const btn = (id, f) => { $(id).onclick = (e) => { f(e); e.currentTarget?.blur?.(); }; };
-    btn('startE', () => this.start('escape')); btn('start', () => this.start('free')); btn('restart', () => this.start('free', true)); btn('menu', () => this.pause()); btn('qbtn', () => this.state === 'play' && this.action('KeyQ')); btn('radio', () => this.state === 'play' && this.action('KeyC')); btn('dok', () => this.closeDialog()); btn('mute', () => { this.sound.toggle(); this.syncMute(); }); btn('tbtn', () => this.action('KeyT')); btn('north', () => (this.mini.north = !this.mini.north)); btn('full', () => this.toggleMap(true)); $('mini').onclick = () => this.toggleMap(true); $('mini').addEventListener('wheel', (e) => { e.preventDefault(); this.mini.zoom = Math.max(0.45, Math.min(3.4, this.mini.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); }, { passive: false });
-    btn('mclose', () => this.toggleMap(false)); btn('mzin', () => this.townMap.zoomBy(1.35)); btn('mzout', () => this.townMap.zoomBy(1 / 1.35)); btn('mme', () => { this.townMap.x = P.pos.x; this.townMap.z = P.pos.z; this.townMap.zoomBy(1); }); $('prompt').onclick = () => this.action($('pkey').textContent === 'F' ? 'KeyF' : 'KeyE'); btn('hbtn', () => $('hints').classList.toggle('min'));
+    btn('startE', () => this.start('escape')); btn('start', () => this.start('free')); btn('restart', () => this.start('free', true)); btn('menu', () => this.pause()); btn('qbtn', () => this.state === 'play' && this.action('KeyQ')); btn('radio', () => this.state === 'play' && this.action('KeyC')); btn('dok', () => this.closeDialog()); btn('mute', () => this.settings.set('muted', !this.sound.muted)); btn('tbtn', () => this.action('KeyT')); btn('north', () => this.settings.set('north', !this.mini.north)); btn('full', () => this.toggleMap(true)); $('mini').onclick = () => this.toggleMap(true); $('mini').addEventListener('wheel', (e) => { e.preventDefault(); this.mini.zoom = Math.max(0.45, Math.min(3.4, this.mini.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); }, { passive: false });
+    btn('mclose', () => this.toggleMap(false)); btn('mzin', () => this.townMap.zoomBy(1.35)); btn('mzout', () => this.townMap.zoomBy(1 / 1.35)); btn('mme', () => { this.townMap.x = P.pos.x; this.townMap.z = P.pos.z; this.townMap.zoomBy(1); }); $('prompt').onclick = () => this.action($('pkey').textContent === 'F' ? 'KeyF' : 'KeyE'); btn('hbtn', () => this.settings.set('hints', getComputedStyle($('hints')).display === 'none'));
     for (const b of document.querySelectorAll('#touch [data-k]')) { const c = b.dataset.k, up = () => { P.keys.delete(c); b.classList.remove('dn'); }; b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (this.state !== 'play') return; b.setPointerCapture?.(e.pointerId); b.classList.add('dn'); P.keys.add(c); if (/^Key[FQHCG]/.test(c)) this.action(c); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, up); b.addEventListener('contextmenu', (e) => e.preventDefault()); } // 手機觸控鍵
   }
   /** F：上車、換車、搶車、下車；身邊沒車就叫一台小綿羊 */
@@ -233,7 +234,7 @@ class Game {
     const P = this.player, esc = this.mode === 'escape';
     if (this.multi.key(c)) return; if (c === 'KeyG') return this.beginSwap();
     if (c === 'KeyF') this.ride();
-    else if (c === 'KeyC') { const s = this.sound.tune(); $('radio').textContent = `${s.icon} ${s.name}`; this.sub(`<em>${s.icon} ${s.name}</em>${s.line || '電台已關閉'}`, 2.6); }
+    else if (c === 'KeyC') { this.settings.set('station', (this.sound.station + 1) % STATIONS.length); const s = STATIONS[this.sound.station]; this.sub(`<em>${s.icon} ${s.name}</em>${s.line || '電台已關閉'}`, 2.6); }
     else if (c === 'KeyV') { this.toast(`🎥 ${P.cycleView()}`); this.sound.click(); } else if (c === 'KeyT') { this.sky.next(); this.syncTime(); this.toast(`${this.sky.time.icon} ${this.sky.time.name}`); }
     else if (c === 'KeyQ') { const d = !this.escape.over && this.escape.throwDecoy(P); $('decoys').textContent = `×${this.escape.decoys}`; if (d) { this.wanted.lure(d); this.cool.refill = this.time + 25; } }
     else if (c === 'KeyE') { if (esc) return; const p = this.missions.nearby(P.pos); if (p && !this.pending) this.missions.interact(p); }
@@ -253,14 +254,18 @@ class Game {
   }
 
   // ── 主迴圈 ──
-  frame(now) { const raw = (now - this.last) / 1000; this.last = now; const dt = Math.min(0.05, Math.max(0.001, raw)); this.adapt(raw); this.step(dt); if (this.p2) this.multi.draw(); else this.renderer.render(this.scene, this.camera); }
+  /** 有設幀數上限時，還沒到時間就先不畫；留 1.5 毫秒容忍螢幕更新的抖動 */
+  frame(now) {
+    const cap = this.capMs; if (cap) { if (now < (this.due || 0) - 1.5) return; this.due = (this.due || now) + cap; if (this.due < now) this.due = now + cap; }
+    const raw = (now - this.last) / 1000; this.last = now; const dt = Math.min(0.05, Math.max(0.001, raw)); this.adapt(raw); this.step(dt); if (this.p2) this.multi.draw(); else this.renderer.render(this.scene, this.camera); this.settings.frame(now);
+  }
   adapt(raw) { // 依實際幀率微調解析度
-    if (raw > 0.25 || document.hidden) return; this.ft = (this.ft ?? 0.0167) * 0.97 + Math.min(raw, 0.05) * 0.03; this.adT = (this.adT ?? -3) + raw; if (this.adT < 2.5) return; this.adT = 0; let n = this.pr; if (this.ft > 1 / 45) n = Math.max(0.65, this.pr * 0.85); else if (this.ft < 1 / 57 && this.pr < this.maxPR && (this.lowered || 0) < 3) n = Math.min(this.maxPR, this.pr * 1.1); if (n < this.pr) this.lowered = (this.lowered || 0) + 1; if (Math.abs(n - this.pr) > 0.01) { this.pr = n; this.resize(); }
+    if (raw > 0.25 || document.hidden || !this.dynamic) return; const cap = (this.capMs || 0) / 1000; this.ft = (this.ft ?? 0.0167) * 0.97 + Math.min(raw, 0.05) * 0.03; this.adT = (this.adT ?? -3) + raw; if (this.adT < 2.5) return; this.adT = 0; let n = this.pr; if (this.ft > Math.max(1 / 45, cap * 1.25)) n = Math.max(Math.min(0.65, this.maxPR), this.pr * 0.85); else if (this.ft < Math.max(1 / 57, cap * 1.08) && this.pr < this.maxPR && (this.lowered || 0) < 3) n = Math.min(this.maxPR, this.pr * 1.1); if (n < this.pr) this.lowered = (this.lowered || 0) + 1; if (Math.abs(n - this.pr) > 0.01) { this.pr = n; this.resize(); }
   }
   step(real) {
     const dt = real * this.slow; this.time += dt; const t = this.time, P = this.player, W = this.wanted, play = this.state === 'play', night = this.sky.cur.night, esc = this.mode === 'escape', E = this.escape, live = play && !E.over;
     const held = this.state === 'map' || this.state === 'swap' || this.state === 'fix' || (esc && !E.over && !play), ldt = held ? 0 : dt; // 逃離模式開地圖、選單或過場時全部暫停
-    if (!held) { if (this.state === 'dialog' || this.state === 'end') P.speed *= Math.exp(-dt * (this.state === 'end' ? 1.6 : 4)); P.update(dt, play && !this.multi.frozen); this.fumes(P); } this.multi.update(real, held ? 0 : dt, play); this.smoke.tint(night); this.smoke.update(dt); this.skids.update(t); this.figs[1 - this.hero].visible = Math.hypot(this.buddy.x - P.pos.x, this.buddy.z - P.pos.z) < 260 || this.state === 'swap'; if (this.p2) this.figs[1 - this.hero].visible = !this.p2.riding; if (this.state === 'swap') this.stepSwap(real); if (this.state === 'fix') this.stepFix(dt); else if (play) for (const q of this.drivers()) this.checkShop(q, t);
+    if (!held) { if (['dialog', 'end', 'settings'].includes(this.state)) P.speed *= Math.exp(-dt * (this.state === 'end' ? 1.6 : 4)); P.update(dt, play && !this.multi.frozen); this.fumes(P); } this.multi.update(real, held ? 0 : dt, play); this.smoke.tint(night); this.smoke.update(dt); this.skids.update(t); this.figs[1 - this.hero].visible = Math.hypot(this.buddy.x - P.pos.x, this.buddy.z - P.pos.z) < 260 || this.state === 'swap'; if (this.p2) this.figs[1 - this.hero].visible = !this.p2.riding; if (this.state === 'swap') this.stepSwap(real); if (this.state === 'fix') this.stepFix(dt); else if (play) for (const q of this.drivers()) this.checkShop(q, t);
     this.traffic.update(ldt, t, P.pos, night); this.roadAhead(ldt, t, live); this.missions.update(dt, t, P.pos); this.locals.free = !esc && !W.level;
     this.locals.update(ldt, t, P, this.camera, { hunt: live && E.grace <= 0 && (esc || W.level > 0), vulnerable: E.inv <= 0, greet: !esc && play && !W.level, caught: (l) => this.caught(l), alerted: () => this.sound.alert(), chased: (l) => { this.sound.chase(); this.sub(`<em>${l.K.label}・${l.name}</em>${l.bubble.text}`, 3); if (esc) W.atLeast(1, '鄉親通報，開始追人'); } });
     E.update(play ? dt : 0, t, P, held && this.state !== 'cut' ? 0 : dt, night); if (!esc && play) E.hitCones(P); W.update(ldt, t, P, live); this.fleet.update(ldt, t, P, night, this.state === 'title' ? this.gateEye : P.pos); this.damage.update(ldt, t, night);
@@ -274,7 +279,7 @@ class Game {
     P.lamp.intensity = P.riding ? Math.max(0, night - 0.2) * (P.car.T.car ? 130 : 90) * (P.car.lampK ?? 1) : 0; this.poolLights(night, eye); this.navTex.offset.y = -((t * 1.1) % 1);
     if (this.state === 'title') return; if (!(esc && E.over) && (this.routeAt || 0) <= t) this.updateRoute(true); this.hud(play); const Z = this.p2 && Math.abs(this.p2.speed) > Math.abs(P.speed) ? this.p2 : P;  this.sound.update(dt, { riding: Z.riding, type: Z.type, speed: Z.speed, throttle: Z.throttle, night, river: clamp(1 + riverDepth(P.pos.x, P.pos.z) / 60, 0, 1), paused: !play, siren: held ? 0 : this.fleet.siren, skid: Z.riding ? clamp((Math.abs(Z.drift) - 0.12) * 2.2, 0, 1) * Math.min(1, Math.abs(Z.speed) / 16) : 0, nos: Z.nosOn });
   }
-  endCut() { const E = this.escape, W = this.wanted; this.state = 'play'; this.cutT = 0; document.body.classList.remove('cine'); this.player.snap = true; this.camera.fov = 58; E.inv = Math.max(E.inv, 2.5); W.atLeast(5, '全鎮通緝！五星追捕'); W.lock = true; for (const c of W.cops) if (c.d < 70) this.fleet.remove(c); W.nextCop = 2.5; this.locals.scatter(this.player.pos.x, this.player.pos.z); if (this.cutSide === 'n') for (const s of [152, 278]) { const i = E.rows.findIndex((r) => r.s > s), r = E.rows[i]; if (r) W.bridgeBlock((r.s + E.rows[i - 1].s) / 2, r.free || E.rows[i - 1].free); } if (this.cutSide === 'f') W.fwBlock(); this.sub({ n: '大橋通了！<b>衝過西螺大橋，逃往彰化！</b>', s: '末班車在等你！<b>衝到高鐵雲林站！</b>', f: '往北開！<b>鑽過中沙大橋的警車防線，逃往彰化！</b>' }[this.cutSide], 6); this.updateRoute(true); }
+  endCut() { const E = this.escape, W = this.wanted; this.state = 'play'; this.cutT = 0; document.body.classList.remove('cine'); this.player.snap = true; this.camera.fov = VIEW.fov; this.camera.updateProjectionMatrix(); E.inv = Math.max(E.inv, 2.5); W.atLeast(5, '全鎮通緝！五星追捕'); W.lock = true; for (const c of W.cops) if (c.d < 70) this.fleet.remove(c); W.nextCop = 2.5; this.locals.scatter(this.player.pos.x, this.player.pos.z); if (this.cutSide === 'n') for (const s of [152, 278]) { const i = E.rows.findIndex((r) => r.s > s), r = E.rows[i]; if (r) W.bridgeBlock((r.s + E.rows[i - 1].s) / 2, r.free || E.rows[i - 1].free); } if (this.cutSide === 'f') W.fwBlock(); this.sub({ n: '大橋通了！<b>衝過西螺大橋，逃往彰化！</b>', s: '末班車在等你！<b>衝到高鐵雲林站！</b>', f: '往北開！<b>鑽過中沙大橋的警車防線，逃往彰化！</b>' }[this.cutSide], 6); this.updateRoute(true); }
   caught(l) { const E = this.escape, P = this.player; if (this.mode === 'escape') return E.caught(l, P); if (E.inv > 0) return; E.inv = 3; this.sound.caught(); P.speed *= 0.3; this.locals.scatter(P.pos.x, P.pos.z, l); E.burst(P); E.ui.hurt(l, 25); if (P.hurt(25)) this.freeFail('wasted', `${l.K.label}「${l.name}」`); }
   /** 燒胎：白煙＋後輪胎痕 */
   fumes(P, lay = true) {
@@ -297,8 +302,8 @@ class Game {
   stepSwap(dt) {
     const S = this.swap, c = this.camera, H = 175, e = (k) => k * k * (3 - 2 * k), up = 0.95, pan = 1.55, dn = 1.0; S.t += dt; const t = S.t, k1 = e(clamp(t / up, 0, 1)), k2 = e(clamp((t - up) / pan, 0, 1)), k3 = e(clamp((t - up - pan) / dn, 0, 1)); if (!S.done && t > up + pan * 0.5) { S.done = true; this.swapHero(); }
     const g = S.eye.lerpVectors(S.from, S.to, k2), y = H * (k3 > 0 ? 1 - k3 : k1), h = k2 < 0.5 ? S.h : S.th, back = 6 + 34 * (k3 > 0 ? 1 - k3 : k1); if (t < up) { const a = S.cam; c.position.set(a.x + (S.from.x - Math.sin(h) * back - a.x) * k1, a.y + y, a.z + (S.from.z - Math.cos(h) * back - a.z) * k1); } else { const bx = -(Math.sin(S.h) * (1 - k2) + Math.sin(S.th) * k2) * back, bz = -(Math.cos(S.h) * (1 - k2) + Math.cos(S.th) * k2) * back; c.position.set(g.x + bx, 2.6 + y, g.z + bz - 0.01); }
-    c.lookAt(g.x, 1.4, g.z); const fov = 58 + 10 * Math.sin(Math.PI * clamp(t / (up + pan + dn), 0, 1)); if (Math.abs(c.fov - fov) > 0.05) { c.fov = fov; c.updateProjectionMatrix(); }
-    if (t < up + pan + dn) return; this.swap = null; this.state = 'play'; this.cool.swap = this.time + 1.5; document.body.classList.remove('cine', 'swap'); const P = this.player, q = HEROES[this.hero]; P.snap = true; c.fov = 58; c.updateProjectionMatrix(); this.escape.inv = Math.max(this.escape.inv, 2.5); this.escape.grace = Math.max(this.escape.grace, 2.5); this.zone = null; this.sound.checkin(); this.sub(`<em>${q.icon} ${q.name}</em>${q.hail}`, 3.5); this.updateRoute(true);
+    c.lookAt(g.x, 1.4, g.z); const fov = VIEW.fov + 10 * Math.sin(Math.PI * clamp(t / (up + pan + dn), 0, 1)); if (Math.abs(c.fov - fov) > 0.05) { c.fov = fov; c.updateProjectionMatrix(); }
+    if (t < up + pan + dn) return; this.swap = null; this.state = 'play'; this.cool.swap = this.time + 1.5; document.body.classList.remove('cine', 'swap'); const P = this.player, q = HEROES[this.hero]; P.snap = true; c.fov = VIEW.fov; c.updateProjectionMatrix(); this.escape.inv = Math.max(this.escape.inv, 2.5); this.escape.grace = Math.max(this.escape.grace, 2.5); this.zone = null; this.sound.checkin(); this.sub(`<em>${q.icon} ${q.name}</em>${q.hail}`, 3.5); this.updateRoute(true);
   }
 
   // ── 雲林保修改裝廠 ──

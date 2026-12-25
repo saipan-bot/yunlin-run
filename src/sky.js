@@ -36,6 +36,13 @@ export class Sky {
     this.pmrem = new THREE.PMREMGenerator(renderer); this.envs = {}; this.envScene = new THREE.Scene(); this.envMesh = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 20), this.mat); this.envScene.add(this.envMesh);
     this.apply(); this.bakeEnv();
   }
+  /** 陰影貼圖大小；0 是關閉。換大小時丟掉舊貼圖，下一格自動重建 */
+  setShadow(n) {
+    const s = this.sun; this.renderer.shadowMap.enabled = s.castShadow = n > 0; if (s.shadow.map && (!n || n !== s.shadow.mapSize.x)) { s.shadow.map.dispose(); s.shadow.map = null; } if (!n) return;
+    s.shadow.mapSize.set(n, n); s.shadow.normalBias = 0.06 * (2048 / n); // 貼圖越小、每格越大，偏移要跟著放大才不會出現條紋
+  }
+  /** 視野距離：天空球縮進可見範圍，霧距乘上倍率 */
+  setRange(far, m) { this.dome.scale.setScalar(Math.min(1, (far * 0.92) / 2000)); this.fogK = m; this.apply(); }
   copy(p) { const o = { ...p }; for (const k in o) if (o[k].isColor) o[k] = o[k].clone(); return o; }
   get list() { return TIMES; }
   get time() { return this.list[this.index]; }
@@ -54,7 +61,7 @@ export class Sky {
       for (const key in b) { if (b[key].isColor) this.cur[key].copy(a[key]).lerp(b[key], k); else if (typeof b[key] === 'number') this.cur[key] = a[key] + (b[key] - a[key]) * k; }
       this.apply(); changed = true; if (this.t === 1) this.bakeEnv();
     }
-    const step = 156 / 2048, s = this.sun; // 對齊陰影貼圖像素，避免閃爍
+    const s = this.sun, step = 156 / s.shadow.mapSize.x; // 對齊陰影貼圖像素，避免閃爍
     s.target.position.set(Math.round(focus.x / step) * step, 0, Math.round(focus.z / step) * step); s.position.copy(s.target.position).addScaledVector(this.dir, 200); return changed;
   }
   apply() {
@@ -62,6 +69,6 @@ export class Sky {
     this.dir.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
     u.top.value.copy(p.top); u.mid.value.copy(p.mid); u.glow.value = p.glow; u.hor.value.copy(p.hor); u.sunC.value.copy(p.sun); u.cloud.value.copy(p.cloud); u.sunD.value.copy(this.dir); u.night.value = p.night;
     this.sun.color.copy(p.sun); this.sun.intensity = p.si; this.hemi.color.copy(p.hs); this.hemi.groundColor.copy(p.hg); this.hemi.intensity = p.hi;
-    this.scene.fog.color.copy(p.hor).lerp(p.mid, 0.25); this.scene.fog.near = p.near; this.scene.fog.far = p.far; this.scene.environmentIntensity = p.env; this.renderer.toneMappingExposure = p.exp;
+    this.scene.fog.color.copy(p.hor).lerp(p.mid, 0.25); const k = this.fogK ?? 1, m = k > 1 ? 1 + (k - 1) * Math.min(1, Math.max(0, (p.far - 215) / 685)) : k; this.scene.fog.near = p.near * m; this.scene.fog.far = p.far * m; /* 濃霧時段不會被拉遠 */ this.scene.environmentIntensity = p.env; this.renderer.toneMappingExposure = p.exp;
   }
 }

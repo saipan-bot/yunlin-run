@@ -8,11 +8,11 @@ const FS = `varying float va; varying float vd; uniform vec3 col; void main(){ v
 }`;
 export class Smoke {
   constructor(scene, n = 520) {
-    this.n = n; this.i = 0; this.d = Array.from({ length: n }, () => ({ life: 0 })); this.p = new Float32Array(n * 3).fill(-999); this.a = new Float32Array(n); this.s = new Float32Array(n);
+    this.rate = 1; this.acc = 0; this.n = n; this.i = 0; this.d = Array.from({ length: n }, () => ({ life: 0 })); this.p = new Float32Array(n * 3).fill(-999); this.a = new Float32Array(n); this.s = new Float32Array(n);
     const g = (this.geo = new THREE.BufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(this.p, 3)); g.setAttribute('a', new THREE.BufferAttribute(this.a, 1)); g.setAttribute('s', new THREE.BufferAttribute(this.s, 1));
     this.mat = new THREE.ShaderMaterial({ uniforms: { col: { value: new THREE.Color(1, 1, 1) } }, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false }); this.mesh = new THREE.Points(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 8; scene.add(this.mesh);
   }
-  emit(x, y, z, vx, vz, size = 0.7, life = 1.5, alpha = 0.42) { const q = this.d[this.i]; this.i = (this.i + 1) % this.n; Object.assign(q, { x, y, z, vx, vy: 0.5 + Math.random() * 0.7, vz, size, life, max: life, alpha, grow: 1.5 + Math.random() * 1.3 }); }
+  emit(x, y, z, vx, vz, size = 0.7, life = 1.5, alpha = 0.42) { if ((this.acc += this.rate) < 0.999) return; this.acc -= 1; const q = this.d[this.i]; this.i = (this.i + 1) % this.n; Object.assign(q, { x, y, z, vx, vy: 0.5 + Math.random() * 0.7, vz, size, life, max: life, alpha, grow: 1.5 + Math.random() * 1.3 }); }
   /** 夜裡煙霧跟著環境變暗，仍保持偏白 */
   tint(night) { this.mat.uniforms.col.value.setRGB(1, 0.97, 0.98).multiplyScalar(1.02 - night * 0.46); }
   update(dt) {
@@ -31,10 +31,10 @@ const PF = `varying vec4 vc; varying float vd; uniform float add; void main(){ v
 const HOT = [new THREE.Color(0.42, 0.035, 0.004), new THREE.Color(1.2, 0.27, 0.025), new THREE.Color(1.6, 0.68, 0.09)];
 export class Plume {
   constructor(scene, n, fire) {
-    this.n = n; this.i = 0; this.hot = fire; this.live = 0; this.d = Array.from({ length: n }, () => ({ life: 0 })); this.p = new Float32Array(n * 3).fill(-999); this.c = new Float32Array(n * 4); this.s = new Float32Array(n); const g = (this.geo = new THREE.BufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(this.p, 3)); g.setAttribute('c', new THREE.BufferAttribute(this.c, 4)); g.setAttribute('s', new THREE.BufferAttribute(this.s, 1));
+    this.rate = 1; this.acc = 0; this.n = n; this.i = 0; this.hot = fire; this.live = 0; this.d = Array.from({ length: n }, () => ({ life: 0 })); this.p = new Float32Array(n * 3).fill(-999); this.c = new Float32Array(n * 4); this.s = new Float32Array(n); const g = (this.geo = new THREE.BufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(this.p, 3)); g.setAttribute('c', new THREE.BufferAttribute(this.c, 4)); g.setAttribute('s', new THREE.BufferAttribute(this.s, 1));
     this.mat = new THREE.ShaderMaterial({ uniforms: { add: { value: fire ? 1 : 0 } }, vertexShader: PV, fragmentShader: PF, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }); this.mesh = new THREE.Points(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = fire ? 10 : 9; scene.add(this.mesh);
   }
-  emit(x, y, z, vx, vy, vz, size, life, alpha, grow, grav = 0, col = null) { if (grav && grav.isColor) { col = grav; grav = 0; } const q = this.d[this.i]; this.i = (this.i + 1) % this.n; Object.assign(q, { x, y, z, vx, vy, vz, size, life, max: life, alpha, grow, grav, r: col ? col.r : 1, g: col ? col.g : 1, b: col ? col.b : 1 }); }
+  emit(x, y, z, vx, vy, vz, size, life, alpha, grow, grav = 0, col = null) { if ((this.acc += this.rate) < 0.999) return; this.acc -= 1; size *= 1.35 - this.rate * 0.35; if (grav && grav.isColor) { col = grav; grav = 0; } const q = this.d[this.i]; this.i = (this.i + 1) % this.n; Object.assign(q, { x, y, z, vx, vy, vz, size, life, max: life, alpha, grow, grav, r: col ? col.r : 1, g: col ? col.g : 1, b: col ? col.b : 1 }); }
   clear() { for (const q of this.d) q.life = 0; this.p.fill(-999); this.mesh.visible = false; this.live = 0; }
   update(dt, lum) {
     let any = 0; const k = Math.exp(-dt * 1.5), ky = Math.exp(-dt * 0.8), c = this.c, h = HOT; this.d.forEach((q, i) => {
@@ -45,14 +45,15 @@ export class Plume {
   }
 }
 
-/** 胎痕：環狀緩衝的長條四邊形，約 28 秒後淡掉 */
+/** 胎痕：環狀緩衝的長條四邊形，約 28 秒後淡掉；特效調低時數量與停留時間一起縮短 */
 export class Skids {
   constructor(scene, n = 1500) {
-    this.n = n; this.i = 0; this.p = new Float32Array(n * 12); this.b = new Float32Array(n * 4).fill(-1e4); const idx = new Uint16Array(n * 6); for (let i = 0; i < n; i++) idx.set([0, 2, 1, 1, 2, 3].map((q) => q + i * 4), i * 6);
+    this.n = this.max = n; this.i = 0; this.p = new Float32Array(n * 12); this.b = new Float32Array(n * 4).fill(-1e4); const idx = new Uint16Array(n * 6); for (let i = 0; i < n; i++) idx.set([0, 2, 1, 1, 2, 3].map((q) => q + i * 4), i * 6);
     const g = (this.geo = new THREE.BufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(this.p, 3)); g.setAttribute('b', new THREE.BufferAttribute(this.b, 1)); g.setIndex(new THREE.BufferAttribute(idx, 1));
-    this.mat = new THREE.ShaderMaterial({ uniforms: { t: { value: 0 } }, vertexShader: 'attribute float b; uniform float t; varying float v; void main(){ v=clamp(1.0-(t-b)/28.0,0.0,1.0); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }', fragmentShader: 'varying float v; void main(){ if(v<=0.0) discard; gl_FragColor=vec4(0.012,0.01,0.014,min(1.0,v*1.6)*0.62); }', transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+    this.mat = new THREE.ShaderMaterial({ uniforms: { t: { value: 0 }, life: { value: 28 } }, vertexShader: 'attribute float b; uniform float t,life; varying float v; void main(){ v=clamp(1.0-(t-b)/life,0.0,1.0); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }', fragmentShader: 'varying float v; void main(){ if(v<=0.0) discard; gl_FragColor=vec4(0.012,0.01,0.014,min(1.0,v*1.6)*0.62); }', transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 2; scene.add(this.mesh); this.last = [null, null]; this.count = 0;
   }
+  setRate(k) { const n = Math.round(this.max * k); if (n < this.n) { this.b.fill(-1e4, n * 4); this.dirty = true; } this.n = n; this.i %= n; this.geo.setDrawRange(0, n * 6); this.mat.uniforms.life.value = 28 * k; }
   /** 兩個後輪各接一段；on 為 false 就斷開 */
   lay(on, x, y, z, h, w = 0.72) {
     const c = Math.cos(h), s = Math.sin(h); [1, -1].forEach((k, j) => { if (!on) { this.last[j] = null; return; } const px = x + c * w * k, pz = z - s * w * k, o = this.last[j]; if (!o) { this.last[j] = { x: px, z: pz }; return; } const dx = px - o.x, dz = pz - o.z, d = Math.hypot(dx, dz); if (d < 0.35) return; if (d > 6) { this.last[j] = { x: px, z: pz }; return; }

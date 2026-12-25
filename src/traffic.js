@@ -26,13 +26,18 @@ export class Traffic {
     const [im, fx] = geo.map((q) => { const m = new THREE.InstancedMesh(q, mat, n); m.castShadow = true; m.frustumCulled = false; this.world.root.add(m); return m; }); let li = null; if (o.light) { li = new THREE.InstancedMesh(o.light, this.lightMat, n); li.frustumCulled = false; this.world.root.add(li); }
     const agents = [], c = new THREE.Color(), oldN = this.nodes.filter((q) => q.edges.some((e) => e.road.oldStreet));
     for (let i = 0; i < n; i++) { const pool = o.kind === 'ped' && i < n * 0.55 ? oldN : this.nodes, node = pool[(this.r() * pool.length) | 0]; const a = { node, prev: null, side: this.r() < 0.5 ? -1 : 1, s: 0, v: 0, vmax: o.v * (0.75 + this.r() * 0.5), x: node.x, z: node.z, h: 0, ph: this.r() * 6, stay: o.kind === 'ped' && i < n * 0.55 }; this.pick(a); a.s = this.r() * a.len; this.target(a, o); a.x = a.tx; a.z = a.tz; a.h = a.th; agents.push(a); im.setColorAt(i, c.set(colors[(this.r() * colors.length) | 0])); }
-    this.groups.push({ im, fx, li, agents, o });
+    this.groups.push({ im, fx, li, agents, all: agents, o });
   }
+  /** 車流密度 0~1：只改顯示與計算的數量，不重建模型。新加入的從看不到的地方出發 */
+  setDensity(k) {
+    for (const g of this.groups) { const n = Math.max(1, Math.round(g.all.length * k)), old = g.agents.length; g.agents = g.all.slice(0, n); for (const m of [g.im, g.fx, g.li]) if (m) m.count = n; for (let i = old; i < n; i++) { const a = g.all[i], P = this.at; if (P && Math.hypot(a.x - P.x, a.z - P.z) < 120) this.away(a, g.o, P.x, P.z); a.hp = undefined; } } this.fast = true;
+  }
+  away(a, o, x, z) { const far = this.nodes.filter((n) => { const d = Math.hypot(n.x - x, n.z - z); return d > 130 && d < 260; }), n = far[(this.r() * far.length) | 0] || a.node; a.node = n; a.prev = null; this.pick(a); this.target(a, o); a.x = a.tx; a.z = a.tz; a.h = a.th; a.v = 0; }
   /** 搶車：把最近的行進車輛交給玩家，原本的名額到遠處重新出發 */
   near(p, R) { let best = null; for (const g of this.groups) { if (g.o.kind === 'ped') continue; g.agents.forEach((a, i) => { const d = Math.hypot(a.x - p.x, a.z - p.z); if (d < R && (!best || d < best.d)) best = { d, g, a, i }; }); } return best; }
   take({ g, a, i }) {
-    const c = new THREE.Color(), out = { type: g.o.kind === 'car' ? 'sedan' : 'scooter', x: a.x, z: a.z, h: a.h, v: a.v, color: (g.im.getColorAt(i, c), c) }; const far = this.nodes.filter((n) => { const d = Math.hypot(n.x - a.x, n.z - a.z); return d > 130 && d < 260; }), n = far[(this.r() * far.length) | 0];
-    a.node = n; a.prev = null; this.pick(a); this.target(a, g.o); a.x = a.tx; a.z = a.tz; a.h = a.th; a.v = 0; return out;
+    const c = new THREE.Color(), out = { type: g.o.kind === 'car' ? 'sedan' : 'scooter', x: a.x, z: a.z, h: a.h, v: a.v, color: (g.im.getColorAt(i, c), c) };
+    this.away(a, g.o, a.x, a.z); return out;
   }
   /** 路上的人車跟著玩家走：離太遠就搬到附近看不到的路口重新出發 */
   recycle(P) {
@@ -48,7 +53,7 @@ export class Traffic {
   target(a, o) { const off = o.kind === 'ped' ? a.side * (a.road.hw + 0.55) : a.road.hw * o.off; a.tx = a.from.x + a.ux * a.s - a.uz * off; a.tz = a.from.z + a.uz * a.s + a.ux * off; a.th = Math.atan2(a.ux, a.uz); }
   update(dt, t, player, night) {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
-    this.lightMat.color.setScalar(0.35 + night * 3); if ((this.rt = (this.rt || 0) - dt) < 0 || this.fast) { this.rt = 0.5; this.recycle(player); }
+    this.at = player; this.lightMat.color.setScalar(0.35 + night * 3); if ((this.rt = (this.rt || 0) - dt) < 0 || this.fast) { this.rt = 0.5; this.recycle(player); }
     const jam = this.fleet ? this.fleet.list.filter((v) => v.jam && !v.driver && Math.abs(v.pos.y) < 1.5) : [];
     for (const g of this.groups) {
       const { o, agents } = g;

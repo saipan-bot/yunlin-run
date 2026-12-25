@@ -45,7 +45,7 @@
 <section id="dash" class="hud"><div><b id="spd">0</b><small>km/h</small></div><div id="road">西螺</div><div id="mode"></div><div id="gname"></div><button id="radio" title="切換電台（C）">🌴 雲林合成波 80s</button></section>
 <div id="vname" aria-hidden="true"></div><div id="zone" aria-live="polite"></div>
 
-<section id="tools" class="hud"><button id="menu" title="選單：重玩、切換模式（Esc）">☰ 選單</button><button id="tbtn" title="切換天空（T）"></button><button id="mute" title="聲音開關"></button><button id="hbtn" title="按鍵提示" aria-label="顯示或收起按鍵提示">⌨</button></section>
+<section id="tools" class="hud"><button id="menu" title="選單：重玩、切換模式（Esc）">☰ 選單</button><button id="tbtn" title="切換天空（T）"></button><button id="mute" title="聲音開關"></button><button id="setbtn" title="遊戲設定：畫質、聲音、幀數" aria-label="遊戲設定">⚙️<span> 設定</span></button><button id="hbtn" title="按鍵提示" aria-label="顯示或收起按鍵提示">⌨</button></section>
 <section id="hints" class="hud">
   <kbd>WASD</kbd><span>開車／走路</span><kbd>F</kbd><span>搶車、換車、下車</span><kbd>Shift</kbd><span>氮氣／加速</span><kbd>Space</kbd><span>甩尾／煞車</span><kbd>H</kbd><span>喇叭／警笛</span><kbd>C</kbd><span>換電台</span><kbd>Q</kbd><span>醬油誘餌</span><kbd>G</kbd><span>切換主角</span><kbd>T</kbd><span>換天空</span><kbd>V</kbd><span>換視角</span><kbd>M</kbd><span>雙城地圖</span><kbd>R</kbd><span>回到路上</span><kbd>P</kbd><span>國道競速</span><kbd>Y</kbd><span>連線聊天</span><kbd class="tour">E</kbd><span class="tour">地標互動</span>
 </section>
@@ -93,12 +93,21 @@
 <div id="flash" aria-live="assertive"></div><section id="big" role="dialog" aria-modal="true"></section>
 <section id="dialog" role="dialog" aria-modal="true"><div class="card"><div id="dbody"></div><button id="dok">好</button><div id="dmore"></div></div></section>
 
+<!-- 遊戲設定：內容由 src/settings.js 產生 -->
+<div id="fps" aria-hidden="true" hidden></div>
+<section id="settings" role="dialog" aria-modal="true" aria-labelledby="stitle"><div class="card">
+  <header><h2 id="stitle">⚙️ 遊戲設定</h2><button id="sx" aria-label="關閉設定">✕</button></header>
+  <div id="stabs" role="tablist" aria-label="設定分類"><button id="stab-gfx" data-p="gfx" role="tab" aria-controls="set-gfx">🖼️ 畫質與幀數</button><button id="stab-snd" data-p="snd" role="tab" aria-controls="set-snd">🔊 聲音</button><button id="stab-ctl" data-p="ctl" role="tab" aria-controls="set-ctl">🎮 操作與顯示</button></div>
+  <div id="sbody"><div id="set-gfx" role="tabpanel" aria-labelledby="stab-gfx"></div><div id="set-snd" role="tabpanel" aria-labelledby="stab-snd" hidden></div><div id="set-ctl" role="tabpanel" aria-labelledby="stab-ctl" hidden></div></div>
+  <footer><button id="sreset">↩️ 恢復預設</button><span id="smsg" role="status"></span><button id="sdone">✓ 完成（Esc）</button></footer>
+</div></section>
+
 <section id="title"><div>
   <h1><small>YUNLIN RUN</small><span>逃離雲林</span></h1>
   <h2>西螺 <i>×</i> 虎尾</h2>
   <p>北邊大橋封了，南邊末班車快開了，里長在找你們兩個。<br>阿傑在西螺，小涵在虎尾，挑一條路逃出去，國道也行。</p>
   <div id="loading"><div id="track"><div id="bar"></div></div><div id="loadmsg">準備中…</div></div>
-  <div id="ready" hidden><div id="modes"><button id="startE" class="mode">🌴 逃離雲林：雙城主線<small>5 分 30 秒、三條路線、三種結局</small></button><button id="start" class="mode">🌆 西螺 × 虎尾 自由模式<small>不限時，搶車、飆車、逛 17 座地標</small></button><button id="online" class="mode alt">🌐 線上連線（2～4 人）<small>開房間邀朋友，自由同樂、競速、合作逃離</small></button><button id="twop" class="mode alt">🎮 雙人分割畫面（同機 2P）<small>同一台電腦、一左一右，西螺交流道出發</small></button></div><div id="resume"></div><button id="restart" hidden>清除巡禮進度與現金，重新開始自由模式</button></div>
+  <div id="ready" hidden><div id="modes"><button id="startE" class="mode">🌴 逃離雲林：雙城主線<small>5 分 30 秒、三條路線、三種結局</small></button><button id="start" class="mode">🌆 西螺 × 虎尾 自由模式<small>不限時，搶車、飆車、逛 17 座地標</small></button><button id="online" class="mode alt">🌐 線上連線（2～4 人）<small>開房間邀朋友，自由同樂、競速、合作逃離</small></button><button id="twop" class="mode alt">🎮 雙人分割畫面（同機 2P）<small>同一台電腦、一左一右，西螺交流道出發</small></button></div><button id="tset">⚙️ 遊戲設定<small>畫質、幀數、聲音、操作</small></button><div id="resume"></div><button id="restart" hidden>清除巡禮進度與現金，重新開始自由模式</button></div>
   <div id="error" hidden></div>
 </div><div id="credit">街道與地標位置取自 © OpenStreetMap 貢獻者的西螺鎮與虎尾鎮地圖資料。原創惡搞作品，人物與情節均為虛構。</div></section>
 <noscript>請開啟 JavaScript 才能遊玩。</noscript>

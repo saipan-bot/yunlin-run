@@ -342,6 +342,8 @@ export class World {
     this.hills = [mk(1500, 260, '#7f93a8', 0), mk(1150, 120, '#6d8a76', 1)];
   }
 
+  /** 視野距離縮短時，把遠山等比例拉近，看起來大小不變 */
+  setRange(far) { for (const h of this.hills) h.m.scale.setScalar(Math.min(1, (far * 0.92) / 1500)); }
   setAtmosphere(night, horizon, mid) {
     this.night = night; if (mid) this.water.color.set('#7f9da0').lerp(mid, 0.16 + 0.36 * Math.min(1, night * 1.6)); // 河面跟著晚霞染紫紅
     for (const [m, d, n] of this.nightMats) m.emissiveIntensity = d + (n - d) * night;
