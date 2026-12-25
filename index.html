@@ -47,14 +47,14 @@
 
 <section id="tools" class="hud"><button id="menu" title="選單：重玩、切換模式（Esc）">☰ 選單</button><button id="tbtn" title="切換天空（T）"></button><button id="mute" title="聲音開關"></button><button id="setbtn" title="遊戲設定：畫質、聲音、幀數" aria-label="遊戲設定">⚙️<span> 設定</span></button><button id="hbtn" title="按鍵提示" aria-label="顯示或收起按鍵提示">⌨</button></section>
 <section id="hints" class="hud">
-  <kbd>WASD</kbd><span>開車／走路</span><kbd>F</kbd><span>搶車、換車、下車</span><kbd>Shift</kbd><span>氮氣／加速</span><kbd>Space</kbd><span>甩尾／煞車</span><kbd>H</kbd><span>喇叭／警笛</span><kbd>C</kbd><span>換電台</span><kbd>Q</kbd><span>醬油誘餌</span><kbd>G</kbd><span>切換主角</span><kbd>T</kbd><span>換天空</span><kbd>V</kbd><span>換視角</span><kbd>M</kbd><span>雙城地圖</span><kbd>R</kbd><span>回到路上</span><kbd>P</kbd><span>國道競速</span><kbd>Y</kbd><span>連線聊天</span><kbd class="tour">E</kbd><span class="tour">地標互動</span>
+  <kbd>WASD</kbd><span>開車／走路</span><kbd>F</kbd><span>搶車、換車、下車</span><kbd>Shift</kbd><span>氮氣／加速</span><kbd>Space</kbd><span>甩尾／煞車</span><kbd>H</kbd><span>喇叭／警笛</span><kbd>C</kbd><span>換電台</span><kbd>Q</kbd><span>醬油誘餌</span><kbd>G</kbd><span>切換主角</span><kbd>T</kbd><span>換天空</span><kbd>V</kbd><span>換視角</span><kbd>M</kbd><span>雙城地圖</span><kbd>R</kbd><span>回到路上</span><kbd>P</kbd><span>國道競速</span><kbd>B</kbd><span>搶劫計畫板</span><kbd>Y</kbd><span>連線聊天</span><kbd class="tour">E</kbd><span class="tour">地標互動</span>
 </section>
 <button id="prompt" class="hud"><kbd id="pkey">F</kbd><span id="ptext"></span></button>
 <div id="sub" aria-live="polite"></div><div id="carwarn" role="alert"></div>
 
 <section id="touch" class="hud" aria-label="觸控按鍵">
   <div class="l"><button data-k="KeyA" aria-label="左轉">◀</button><button data-k="KeyD" aria-label="右轉">▶</button></div>
-  <div class="r"><button data-k="KeyF">F<small>搶車</small></button><button data-k="KeyG">G<small>換人</small></button><button data-k="KeyQ">🏺</button><button data-k="KeyH">📢</button><button data-k="ShiftLeft">N₂O</button><button data-k="Space">甩尾</button><button data-k="KeyS" aria-label="倒車">▼</button><button data-k="KeyW" class="gas" aria-label="油門">▲</button></div>
+  <div class="r"><button data-k="KeyE" class="hold">E<small>按住</small></button><button data-k="KeyF">F<small>搶車</small></button><button data-k="KeyG">G<small>換人</small></button><button data-k="KeyQ">🏺</button><button data-k="KeyH">📢</button><button data-k="ShiftLeft">N₂O</button><button data-k="Space">甩尾</button><button data-k="KeyS" aria-label="倒車">▼</button><button data-k="KeyW" class="gas" aria-label="油門">▲</button></div>
 </section>
 
 <section id="map" aria-label="雙城地圖">
@@ -71,7 +71,7 @@
   <h2>🌐 線上連線（2～6 人）</h2>
   <div id="lform">
     <label>暱稱<input id="lname" maxlength="12" autocomplete="off" spellcheck="false"></label>
-    <div class="lmodes" role="radiogroup" aria-label="玩法"><button data-m="free" class="on">🌆 自由同樂</button><button data-m="race">🏁 國道極速衝刺賽</button><button data-m="coop">🤝 雙城合作逃離</button></div>
+    <div class="lmodes" role="radiogroup" aria-label="玩法"><button data-m="free" class="on">🌆 自由同樂</button><button data-m="race">🏁 國道極速衝刺賽</button><button data-m="coop">🤝 雙城合作逃離</button><button data-m="heist">💰 雲林大劫案（搶劫）</button></div>
     <button id="lcreate" class="go">建立房間</button>
     <div class="lrow"><input id="lcode" maxlength="7" placeholder="輸入房號，例如 YL-4829" autocomplete="off" spellcheck="false" aria-label="房號"><button id="ljoin">加入</button></div>
   </div>
@@ -84,10 +84,13 @@
   <p class="lnote">跨裝置連線會用到公開的第三方配對服務，連上後由玩家之間直接傳送暱稱、位置與聊天。請勿輸入真實姓名或個人資料。</p>
   <button id="lclose">關閉</button>
 </div></section>
-<section id="room" class="hud" hidden><b id="rcode"></b><span id="rping"></span><div id="rlist"></div><button id="racebtn" title="發起國道衝刺賽（P）">🏁<span class="u"> 國道衝刺賽</span></button></section>
+<section id="room" class="hud" hidden><b id="rcode"></b><span id="rping"></span><div id="rlist"></div><button id="racebtn" title="發起國道衝刺賽（P）">🏁<span class="u"> 國道衝刺賽</span></button><button id="heistbtn" title="打開搶劫計畫板（B）">💰<span class="u"> 搶劫計畫板</span></button></section>
 <section id="chat" class="hud" hidden><div id="chatlog" aria-live="polite"></div><form id="chatform" hidden><div id="quick"></div><input id="chatin" maxlength="60" placeholder="輸入訊息，Enter 送出" autocomplete="off" aria-label="聊天訊息"></form><button id="chatbtn" title="聊天（Y）">💬</button></section>
+<section id="heist" hidden aria-label="搶劫行動"><header><b id="htitle"></b><span id="hlives"></span><em id="htime"></em></header><ul id="htask"></ul><div id="harmor" hidden><span></span><div><i></i></div></div><div id="hlootbox">💰 目前戰利品 <b id="hloot">$0</b></div><footer><span id="hdist"></span><button id="hquit">放棄</button></footer></section>
+<div id="hbar"><b></b><div><i></i></div><small></small></div><div id="hspill" aria-live="polite"></div>
+<section id="heistboard" role="dialog" aria-modal="true" aria-label="搶劫計畫板"><div class="card"><header><div><small>雲林大劫案・合作搶劫</small><h2>💰 搶劫計畫板</h2></div><button id="hbx" type="button" aria-label="關閉計畫板">✕</button></header><div class="scroll"><div id="hbcards"></div><h3>隊伍與分紅</h3><ul id="hbcrew"></ul><p id="hbsum"></p></div><footer><button id="hblobby" type="button">🌐 房間大廳</button><button id="hbready" type="button">✅ 準備就緒</button><button id="hbgo" type="button">🚀 展開行動</button></footer></div></section>
 <section id="race" class="hud" hidden><h3></h3><ol></ol></section><div id="count" aria-live="assertive"></div>
-<section id="split" hidden aria-label="雙人分割畫面"><div class="half p1"></div><div class="half p2"></div><button id="sprace">🏁 國道衝刺賽（P）</button><button id="spmenu">☰ 選單（Esc）</button></section>
+<section id="split" hidden aria-label="雙人分割畫面"><div class="half p1"></div><div class="half p2"></div><button id="sprace">🏁 國道衝刺賽（P）</button><button id="spheist">💰 搶劫計畫板（B）</button><button id="spmenu">☰ 選單（Esc）</button></section>
 
 <div id="cap">⛩️ 太平媽開路！西螺大橋封鎖解除</div><div id="fade"></div>
 <div id="flash" aria-live="assertive"></div><section id="big" role="dialog" aria-modal="true"></section>
@@ -107,7 +110,7 @@
   <h2>西螺 <i>×</i> 虎尾</h2>
   <p>北邊大橋封了，南邊末班車快開了，里長在找你們兩個。<br>阿傑在西螺，小涵在虎尾，挑一條路逃出去，國道也行。</p>
   <div id="loading"><div id="track"><div id="bar"></div></div><div id="loadmsg">準備中…</div></div>
-  <div id="ready" hidden><div id="modes"><button id="startE" class="mode">🌴 逃離雲林：雙城主線<small>5 分 30 秒、三條路線、三種結局</small></button><button id="start" class="mode">🌆 西螺 × 虎尾 自由模式<small>不限時，搶車、飆車、逛 17 座地標</small></button><button id="online" class="mode alt">🌐 線上連線（2～6 人）<small>開房間邀朋友，自由同樂、競速、合作逃離</small></button><button id="twop" class="mode alt">🎮 雙人分割畫面（同機 2P）<small>同一台電腦、一左一右，西螺交流道出發</small></button></div><button id="tset">⚙️ 遊戲設定<small>畫質、幀數、聲音、操作</small></button><div id="resume"></div><button id="restart" hidden>清除巡禮進度與現金，重新開始自由模式</button></div>
+  <div id="ready" hidden><div id="modes"><button id="startE" class="mode">🌴 逃離雲林：雙城主線<small>5 分 30 秒、三條路線、三種結局</small></button><button id="start" class="mode">🌆 西螺 × 虎尾 自由模式<small>不限時，搶車、飆車、逛 17 座地標</small></button><button id="online" class="mode alt">🌐 線上連線（2～6 人）<small>開房間邀朋友，競速、合作逃離、一起搶金庫</small></button><button id="twop" class="mode alt">🎮 雙人分割畫面（同機 2P）<small>同一台電腦、一左一右，飆車或合作搶劫</small></button></div><button id="tset">⚙️ 遊戲設定<small>畫質、幀數、聲音、操作</small></button><div id="resume"></div><button id="restart" hidden>清除巡禮進度與現金，重新開始自由模式</button></div>
   <div id="error" hidden></div>
 </div><div id="credit">街道與地標位置取自 © OpenStreetMap 貢獻者的西螺鎮與虎尾鎮地圖資料。原創惡搞作品，人物與情節均為虛構。</div></section>
 <noscript>請開啟 JavaScript 才能遊玩。</noscript>

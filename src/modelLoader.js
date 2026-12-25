@@ -35,6 +35,8 @@ export const SPEC = {
   'freeway_etc_gantry_south.glb': { size: [28, 9.5, 4.5] }, // 南段 236K
   'freeway_service_area.glb': { size: [32, 9.5, 20] },
   'freeway_semi_truck.glb': { size: [2.6, 3.9, 13.5], keep: true },
+  'heist_armored_van.glb': { size: [2.4, 2.8, 6.4], keep: true },
+  'heist_vault_loot.glb': { size: [3.2, 2.4, 2.6] },
 };
 // 公網載入：單檔最多等 60 秒；同時抓 6 個檔，讓每個檔都分得到頻寬，計時從該檔開始下載才起算
 const TIMEOUT = 60000, LANES = 6;

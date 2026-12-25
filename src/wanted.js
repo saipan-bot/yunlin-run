@@ -10,7 +10,7 @@ export class Wanted {
   reset() { for (const c of this.cops) if (!c.gone && c.ai) this.G.fleet.remove(c); Object.assign(this, { cops: [], level: 0, heat: 0, hide: 0, seen: false, lock: false, top: 0, bust: 0, cool: {}, nextCop: 0, gone: 0 }); }
   /** 累積通緝：why 是冷卻分類，避免同一件事連續加星 */
   add(n, why, msg, wait = 6) {
-    if (this.G.multi?.calm || this.lock || this.G.state !== 'play' || (this.cool[why] || 0) > this.G.time) return false; this.cool[why] = this.G.time + wait; this.heat = Math.min(this.G.mode === 'escape' ? 3 : 5, Math.max(this.heat, this.level) + n); return this.lift(msg); // 逃離模式的四、五星留給大橋
+    if (this.G.multi?.calm || this.lock || this.G.state !== 'play' || (this.cool[why] || 0) > this.G.time) return false; this.cool[why] = this.G.time + wait; this.heat = Math.min(this.G.mode === 'escape' ? 3 : this.G.heist?.cap ?? 5, Math.max(this.heat, this.level) + n); return this.lift(msg); // 逃離模式的四、五星留給大橋
   }
   atLeast(n, msg) { this.heat = Math.max(this.heat, n); return this.lift(msg); }
   lift(msg) { this.hide = 0; const l = Math.floor(this.heat + 1e-6); if (l <= this.level) return false; const from = this.level; this.level = l; this.top = Math.max(this.top, l); this.G.sound.star(); this.G.starsUp(from, l, msg); if (from < 3 && l >= 3) this.nextCop = 0.6; return true; }
@@ -41,10 +41,10 @@ export class Wanted {
   update(dt, t, P, live) {
     const G = this.G; if (!(dt > 0)) return; this.cops = this.cops.filter((c) => !c.gone && c.ai);
     if (live) {
-      const active = this.cops.filter((c) => c.mode !== 'leave' && c.mode !== 'hold').length; this.nextCop -= dt; if (this.level >= 3 && active < (G.mode === 'escape' ? Math.min(3, CARS[this.level]) : CARS[this.level]) && this.nextCop < 0) { this.nextCop = 2.4; if (this.level >= 4 && !P.onBridge && Math.abs(P.speed) > 9 && !this.cops.some((c) => c.mode === 'block')) this.barricade(P); else this.spawn(P); }
+      const active = this.cops.filter((c) => c.mode !== 'leave' && c.mode !== 'hold').length; this.nextCop -= dt; if (this.level >= 3 && active < (G.mode === 'escape' ? Math.min(3, CARS[this.level]) : CARS[this.level]) && this.nextCop < 0 && !(G.heist?.on && this.hide > 2.5)) { this.nextCop = 2.4; if (this.level >= 4 && !P.onBridge && Math.abs(P.speed) > 9 && !this.cops.some((c) => c.mode === 'block')) this.barricade(P); else this.spawn(P); }
       const L = G.locals.list, cop = this.cops.some((c) => c.mode !== 'leave' && c.los && c.d < 62), folk = L.some((l) => (l.state === 'chase' && l.los && l.d < 32) || (this.level < 3 && l.state === 'alert' && l.los && l.d < 18)); this.seen = cop || folk;
-      if (this.level && !this.lock) { this.hide = this.seen ? 0 : this.hide + dt; if (this.hide > HIDE) { this.hide = HIDE - 5; this.drop(); } } else this.hide = 0;
-      const boxed = this.level >= 3 && Math.abs(P.speed) < 2 && this.cops.some((c) => c.mode === 'chase' && c.d < (P.riding ? 6.2 : 4.6) && Math.abs(c.pos.y - P.pos.y) < 2); this.bust = clamp(this.bust + (boxed ? dt / (P.riding ? 5 : 2.2) : -dt), 0, 1); if (this.bust >= 1) { this.bust = 0; G.busted('巡守警車'); }
+      if (this.level && !this.lock) { this.hide = this.seen ? 0 : this.hide + dt; if (this.hide > (G.heist?.on ? 8 : HIDE)) { this.hide = (G.heist?.on ? 8 : HIDE) - 5; this.drop(); } } else this.hide = 0;
+      const boxed = this.level >= 3 && !this.G.heist?.cracking && Math.abs(P.speed) < 2 && this.cops.some((c) => c.mode === 'chase' && c.d < (P.riding ? 6.2 : 4.6) && Math.abs(c.pos.y - P.pos.y) < 2); this.bust = clamp(this.bust + (boxed ? dt / (P.riding ? 5 : 2.2) : -dt), 0, 1); if (this.bust >= 1) { this.bust = 0; G.busted('巡守警車'); }
     }
     for (const c of this.cops) this.drive(c, dt, t, P, live);
   }

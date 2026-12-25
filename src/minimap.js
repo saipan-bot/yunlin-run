@@ -75,6 +75,7 @@ export class MiniMap {
     for (const p of SHOPS) { const [x, y] = to(...p.ring); if (inside(x, y, 6)) MapView.badge(g, x, y, '🔧', '#38d6ff', 8); }
     if (state.buddy) { const [x, y] = rim(...to(...state.buddy), 9); MapView.badge(g, x, y, state.buddyIcon, '#ffc83d', 8); }
     for (const q of state.rivals || []) { const [x, y] = rim(...to(q.x, q.z), 9); MapView.rival(g, x, y, q, 6); }
+    for (const q of state.heist || []) { const [x, y] = rim(...to(q.x, q.z), 14); MapView.badge(g, x, y, q.icon, q.col, 10, q.pulse); }
     if (state.pin) { const [x, y] = rim(...to(...state.pin), 14); MapView.badge(g, x, y, '📌', '#fff', 9); }
     if (state.escape) { if (state.exit) { const [x, y] = rim(...to(...state.exit), 15); MapView.badge(g, x, y, '🏁', '#ff3fb0', 11, true); } const [x, y, out] = rim(...to(...state.gate.pos), 14); if (!out || (state.side === 'n' && state.stage > 2)) MapView.badge(g, x, y, state.gate.open ? '✅' : '⛔', '#fff', 9); }
     for (const l of state.locals) { const [x, y] = to(l.x, l.z); if (inside(x, y, -4)) MapView.dot(g, x, y, l, T, 3.6); }
@@ -117,6 +118,7 @@ export class TownMapUI {
     if (st.escape) { { const [x, y] = this.screen(...st.gate.pos); MapView.badge(g, x, y, st.gate.open ? '✅' : '⛔', '#fff', 13); MapView.text(g, st.gate.open ? '封鎖已解除' : '大橋封鎖線', x + 58, y, 13, st.gate.open ? COL.ok : COL.red, 700, 4); } for (const [k, at, nm] of st.ends) { const e = this.screen(...at); MapView.badge(g, e[0], e[1] + (k === 's' ? 26 : 0), '🏁', '#0b8f55', 14, !!st.exit && st.side === k); MapView.text(g, nm, e[0] + 62, e[1] + (k === 's' ? 26 : 0), 13, COL.exit, 700, 4); } }
     if (st.buddy) { const [x, y] = this.screen(...st.buddy); MapView.badge(g, x, y, st.buddyIcon, '#ffc83d', 13); MapView.text(g, st.buddyName, x, y + 23, 12, COL.label, 700, 4); }
     for (const q of st.rivals || []) MapView.rival(g, ...this.screen(q.x, q.z), q, 8);
+    for (const q of st.heist || []) { const [x, y] = this.screen(q.x, q.z); MapView.badge(g, x, y, q.icon, q.col, 15, q.pulse); MapView.text(g, q.name, x, y + 25, 13, COL.accent, 800, 4.5); }
     if (st.pin) { const [x, y] = this.screen(...st.pin); MapView.pin(g, x, y, { icon: '📌', color: '#1a73e8' }, 1.15); } { const [x, y] = this.screen(pl.pos.x, pl.pos.z); MapView.me(g, x, y, Math.PI - pl.heading, 1.35); }
     const nice = [20, 50, 100, 200, 500].find((m) => m * 0.5 * s > 60) || 500, bw = nice * 0.5 * s; g.fillStyle = COL.scale; g.fillRect(16, h - 40, bw + 20, 28); g.strokeStyle = COL.label; g.lineWidth = 2; g.beginPath(); g.moveTo(26, h - 24); g.lineTo(26, h - 18); g.lineTo(26 + bw, h - 18); g.lineTo(26 + bw, h - 24); g.stroke(); g.fillStyle = COL.label; g.font = `600 11px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText(`${nice} 公尺`, 26 + bw / 2, h - 26);
   }

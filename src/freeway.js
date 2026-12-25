@@ -1,6 +1,6 @@
 // 國道一號：依真實 S 彎中心線鋪設六線道，含中沙大橋、服務區、交流道、ETC 門架與車流
 import * as THREE from 'three';
-import { Colliders, DECK_H, FREEWAY, ICS, fwAt, fwOpen, fwPos, overAt, rng } from './geo.js';
+import { Colliders, DECK_H, FREEWAY, ICS, fwAt, TURN, fwOpen, fwPos, overAt, rng } from './geo.js';
 import * as T from './textures.js';
 import { Kit, M } from './meshkit.js';
 import { signMaterial } from './fallbacks.js';
@@ -58,8 +58,8 @@ export class Freeway {
   }
 
   barriers() {
-    const L = FREEWAY.len, pos = [], ix = [], NJ = [[-0.8, 0], [-0.72, 0.09], [-0.36, 0.34], [-0.2, 0.95], [0.2, 0.95], [0.36, 0.34], [0.72, 0.09], [0.8, 0]]; this.extrude(NJ, 26, L - 26, 5, pos, ix); this.solid(pos, ix, std({ color: '#c3c0b7' }));
-    const glare = []; for (let s = 30; s < L - 30; s += 2.6) { const [x, z, h] = fwPos(s, 0); glare.push(mat4(x, 1.32, z, h + 0.5)); } this.inst(new THREE.BoxGeometry(0.34, 0.74, 0.05), std({ color: '#2f7d55', roughness: 0.6 }), glare);
+    const L = FREEWAY.len, pos = [], ix = [], NJ = [[-0.8, 0], [-0.72, 0.09], [-0.36, 0.34], [-0.2, 0.95], [0.2, 0.95], [0.36, 0.34], [0.72, 0.09], [0.8, 0]]; const mid = (km) => { let a = 0, b = L; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (kmAt(m) < km) a = m; else b = m; } return a; }; FREEWAY.turns = [mid(227.2), mid(235.9)]; const [ta, tb] = FREEWAY.turns; for (const [a, b] of [[26, ta - TURN], [ta + TURN, tb - TURN], [tb + TURN, L - 26]]) this.extrude(NJ, a, b, 5, pos, ix); this.solid(pos, ix, std({ color: '#c3c0b7' }));
+    const glare = []; for (let s = 30; s < L - 30; s += 2.6) { if (fwOpen(s)) continue; const [x, z, h] = fwPos(s, 0); glare.push(mat4(x, 1.32, z, h + 0.5)); } this.inst(new THREE.BoxGeometry(0.34, 0.74, 0.05), std({ color: '#2f7d55', roughness: 0.6 }), glare);
     // 河面上的主橋：橋板、胸牆與橋墩
     const bp = [], bi = [], pp = [], pi = [], piers = [], caps = []; const wet = (s) => FREEWAY.bridges.some((b) => s > b[1] && s < b[2]);
     for (const [, a, b] of FREEWAY.bridges) { this.extrude([[-13.9, 0.02], [-13.9, -1], [-8, -2.1], [8, -2.1], [13.9, -1], [13.9, 0.02]], a - 4, b + 4, 6, bp, bi); for (const e of [-1, 1]) this.extrude([[13, 0], [13.25, 0.95], [13.55, 0.95], [13.9, 0]], a, b, 6, pp, pi, e); for (let s = a + 12; s < b - 6; s += 30) { for (const o of [-8, 8]) { const [x, z, h] = fwPos(s, o); piers.push(mat4(x, -5, z, h)); } const [x, z, h] = fwPos(s, 0); caps.push(mat4(x, -2.5, z, h)); } }
@@ -73,7 +73,7 @@ export class Freeway {
   lamps() {
     const pole = new Kit(), key = {}; pole.cyl(key, '#c3c9cd', 0.09, 0.15, 10, 0, 5.9, 0, 8); for (const s of [-1, 1]) { pole.beam(key, '#c3c9cd', new THREE.Vector3(0, 10.5, 0), new THREE.Vector3(s * 3.3, 10.95, 0), 0.1); pole.box(key, '#7e868b', 1.1, 0.1, 0.36, s * 3.5, 10.98, 0); }
     const head = new Kit(), hk = {}; for (const s of [-1, 1]) head.box(hk, '#ffffff', 0.95, 0.05, 0.28, s * 3.5, 10.9, 0); const pool = new Kit(), pk = {}; for (const s of [-1, 1]) pool.add(new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), pk, '#ffffff', s * 6.4, 0.1, 0, 0, 0, 0, 7.4, 1, 13);
-    const list = []; for (let s = 40; s < FREEWAY.len - 30; s += 34) { if (ICS.some((o) => Math.abs(s - o.s) < 9) || FREEWAY.etc.some((e) => Math.abs(s - e) < 6)) continue; const [x, z, h] = fwPos(s, 0); list.push(mat4(x, 0, z, h)); for (const q of [-5, 5]) { const [a, b] = fwPos(s, q); this.W.lamps.push([a, 9.6, b]); } }
+    const list = []; for (let s = 40; s < FREEWAY.len - 30; s += 34) { if (fwOpen(s) || ICS.some((o) => Math.abs(s - o.s) < 9) || FREEWAY.etc.some((e) => Math.abs(s - e) < 6)) continue; const [x, z, h] = fwPos(s, 0); list.push(mat4(x, 0, z, h)); for (const q of [-5, 5]) { const [a, b] = fwPos(s, q); this.W.lamps.push([a, 9.6, b]); } }
     this.inst(pole.geometry(key), M.metal, list, true); this.inst(head.geometry(hk), this.W.lampMat, list); const p = this.inst(pool.geometry(pk), this.W.poolMat, list); p.renderOrder = 6; this.lampN = list.length;
   }
 
@@ -130,7 +130,7 @@ export class Freeway {
 
   // ---------- AI 車流 ----------
   cars() {
-    this.agents = []; this.im = null; const N = 26, H = 7, r = this.r; for (let i = 0; i < N + H; i++) { const big = i >= N, way = i % 2 ? 1 : -1, lane = big ? 2 : (r() * 3) | 0; this.agents.push({ fw: true, big, way, lane, o: 0, s: 30 + ((i * 0.618) % 1) * (FREEWAY.len - 60), v: 34, vmax: big ? 33 + r() * 3 : 35 + r() * 10 + (2 - lane) * 1.5, wait: 0, i: big ? i - N : i, len: big ? 6.9 : 2.1, wid: big ? 1.35 : 0.95 }); const a = this.agents[i]; a.o = -way * LANES[lane]; this.put(a); } this.N = N; this.H = H;
+    this.agents = []; this.im = null; const N = 26, H = 7, r = this.r; for (let i = 0; i < N + H; i++) { const big = i >= N, way = i % 2 ? 1 : -1, lane = big ? 2 : (r() * 3) | 0; this.agents.push({ fw: true, big, way, home: way, lane, o: 0, s: 30 + ((i * 0.618) % 1) * (FREEWAY.len - 60), v: 34, vmax: big ? 33 + r() * 3 : 35 + r() * 10 + (2 - lane) * 1.5, wait: 0, i: big ? i - N : i, len: big ? 6.9 : 2.1, wid: big ? 1.35 : 0.95 }); const a = this.agents[i]; a.o = -way * LANES[lane]; this.put(a); } this.N = N; this.H = H;
   }
   put(a) { const [x, z, h] = fwPos(a.s, a.o); a.x = x; a.z = z; a.h = a.way > 0 ? h : h + Math.PI; }
   mount(traffic, truck) { // 車體共用市區車流的幾何
@@ -138,7 +138,12 @@ export class Freeway {
     this.im = [mk(car[0], mat, this.N, 1), mk(car[1], mat, this.N), mk(car[2], traffic.lightMat, this.N)]; for (const a of this.agents) if (!a.big) { a.color = c.set(pal[(this.r() * pal.length) | 0]).clone(); this.im[0].setColorAt(a.i, a.color); }
     this.big = []; truck.updateMatrixWorld(true); const inv = truck.matrixWorld.clone().invert(); truck.traverse((o) => { if (o.isMesh) this.big.push({ im: mk(o.geometry, o.material, this.H, 1), base: inv.clone().multiply(o.matrixWorld) }); });
   }
+  /** 車隊追逐：後方車流靠路肩讓道，玩家看不到的直接調到對向 */
+  yields(a, foc) {
+    const Q = this.quiet; if (!Q || a.way !== Q.w) return false; const d = (Q.s - a.s) * Q.w; if (d < -34 || d > 230) return false; if (foc.some((p) => Math.abs(p.s - a.s) < 100)) return true; a.way = -a.way; a.o = -a.way * LANES[a.lane]; this.recycle(a, foc); return false;
+  }
   recycle(a, foc) {
+    if (!this.quiet && a.way !== a.home) { a.way = a.home; a.o = -a.way * LANES[a.lane]; }
     const p = foc[(this.r() * foc.length) | 0], side = this.r() < 0.5 ? -1 : 1; for (let k = 0; k < 8; k++) { const s = p.s + side * (150 + this.r() * 120) * (k > 4 ? -1 : 1); if (s < 24 || s > FREEWAY.len - 24) continue; if (this.agents.some((b) => b !== a && b.way === a.way && Math.abs(b.s - s) < 26 && Math.abs(b.o - a.o) < 2)) continue; a.s = s; a.v = a.vmax * 0.9; a.wait = 0; if (a.color && this.im) { a.o = -a.way * LANES[a.lane]; } this.put(a); return; } a.s = clamp(a.s, 24, FREEWAY.len - 24);
   }
   /** players：[{x, z, speed}]；obst：會擋路的車 */
@@ -151,7 +156,7 @@ export class Freeway {
       for (const q of obs) if (Math.abs(q[1] - a.o) < 2) { const d = (q[0] - a.s) * a.way - q[3] - a.len; if (d > -1 && d < gap) { gap = d; vl = Math.max(0, Math.abs(q[2])); } }
       let want = a.vmax; if (gap < 34) want = gap < 3.4 ? 0 : Math.min(want, vl + (gap - 3.4) * 0.9); a.v += clamp(want - a.v, -34 * dt, 7 * dt); a.wait = gap < 16 && vl < a.vmax - 3 ? a.wait + dt : 0;
       if (a.wait > 0.8 && !a.big) { const opt = [a.lane - 1, a.lane + 1].filter((l) => l >= 0 && l < 3 && ![...this.agents.filter((b) => b !== a && b.way === a.way).map((b) => [b.s, b.o]), ...obs].some((q) => Math.abs(q[1] + a.way * LANES[l]) < 2 && Math.abs(q[0] - a.s) < 13)); a.wait = opt.length ? -2 : 0; if (opt.length) a.lane = opt[(this.r() * opt.length) | 0]; }
-      const to = -a.way * LANES[a.lane]; a.o += clamp(to - a.o, -2.2 * dt, 2.2 * dt) * Math.min(1, a.v / 8); a.s += a.v * a.way * dt; if (a.s < 22 || a.s > FREEWAY.len - 22 || foc.every((p) => Math.abs(p.s - a.s) > 290)) this.recycle(a, foc); this.put(a);
+      const to = -a.way * (this.yields(a, foc) ? 11.4 : LANES[a.lane]); a.o += clamp(to - a.o, -2.2 * dt, 2.2 * dt) * Math.min(1, a.v / 8); a.s += a.v * a.way * dt; if (a.s < 22 || a.s > FREEWAY.len - 22 || foc.every((p) => Math.abs(p.s - a.s) > 290)) this.recycle(a, foc); this.put(a);
     }
     if (!this.im) return; const m = this._m ||= new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), n = new THREE.Matrix4(); for (const a of this.agents) { m.compose(p.set(a.x, 0.05, a.z), q.setFromAxisAngle(UP, a.h), one); if (a.big) for (const b of this.big) b.im.setMatrixAt(a.i, n.multiplyMatrices(m, b.base)); else for (const im of this.im) im.setMatrixAt(a.i, m); }
     for (const im of this.im) im.instanceMatrix.needsUpdate = true; for (const b of this.big) b.im.instanceMatrix.needsUpdate = true;

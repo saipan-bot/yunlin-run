@@ -98,17 +98,17 @@ export class Player {
         const maxD = FLOOD - 3; if (p.z < 700) { if (southBank(p.x) - p.z > maxD) { p.z = southBank(p.x) - maxD; hit = [0, 1]; } } else if (riverDepth(p.x, p.z) > 30) { const n = huweiNorth(p.x) + 30, q = huweiSouth(p.x) - 30, up = p.z - n < q - p.z; p.z = up ? n : q; hit = [0, up ? -1 : 1]; }
         if (p.x < BOUNDS.minX) { p.x = BOUNDS.minX; hit = [1, 0]; } if (p.x > BOUNDS.maxX) { p.x = BOUNDS.maxX; hit = [-1, 0]; } if (p.z > BOUNDS.maxZ) { p.z = BOUNDS.maxZ; hit = [0, -1]; }
       }
-      const low = p.y < -1.5; const skip = low ? (b) => b.h < 0 && !b.under : (b) => b.under; for (const f of T?.heavy ? [5.2, 2.6, 0, -2.6, -5.2] : T?.half ? [T.half, -T.half] : [0]) { const q = { x: p.x + Math.sin(this.heading) * f, z: p.z + Math.cos(this.heading) * f, y: p.y }, x = q.x, z = q.z, h = this.world.colliders.resolve(q, r, skip); if (h) { p.x += q.x - x; p.z += q.z - z; hit = h; this.struck = 'wall'; } }
+      const low = p.y < -1.5; const skip = low ? (b) => b.h < 0 && !b.under : (b) => b.under; for (const f of T?.heavy ? [T.half, T.half / 2, 0, -T.half / 2, -T.half] : T?.half ? [T.half, -T.half] : [0]) { const q = { x: p.x + Math.sin(this.heading) * f, z: p.z + Math.cos(this.heading) * f, y: p.y }, x = q.x, z = q.z, h = this.world.colliders.resolve(q, r, skip); if (h) { p.x += q.x - x; p.z += q.z - z; hit = h; this.struck = 'wall'; } }
       const tr = this.world.traffic; if (tr) { tr.struck = null; const v = tr.block(p, r); if (v) { hit = v; this.struck = tr.struck; this.struckAgent = tr.hitA; } }
       const fw = this.world.freeway; if (fw && p.x > 330) { let w = null, ag = null; const v = this.along(T, r, (q) => { const n = fw.block(q, r); if (n) { w = fw.struck; ag = fw.hitA; } return n; }); if (v) { hit = v; this.struck = w; this.struckAgent = ag; } }
     }
     const fl = this.world.traffic?.fleet; if (fl) { const px = p.x, pz = p.z; let who = null; const v = this.along(T, r, (q) => { const n = fl.block(q, r, this.riding ? this.car : null); if (n) who = fl.struck; return n; }); if (v) { hit = v;
-      if (T?.heavy && !who.T.heavy && !who.ghost && !who.driver) { const mx = p.x - px, mz = p.z - pz, k = 1.1; who.x -= mx * k; who.z -= mz * k; who.place(who.x, who.z, who.h, who.pos.y); p.x = px; p.z = pz; if (who.ai) { who.daze = 2.4; who.speed = 0; if (who.mode === 'block' || who.mode === 'hold') who.mode = 'chase'; } hit = null; if (this.bumpCool < 0 && Math.abs(this.speed) > 6) { this.bumpCool = 0.5; this.events.smash?.(who); } } // 大貨車直接把路障警車撞開
+      if (T?.heavy && !who.T.heavy && !who.ghost && !who.driver && !who.escort) { const mx = p.x - px, mz = p.z - pz, k = 1.1; who.x -= mx * k; who.z -= mz * k; who.place(who.x, who.z, who.h, who.pos.y); p.x = px; p.z = pz; if (who.ai) { who.daze = 2.4; who.speed = 0; if (who.mode === 'block' || who.mode === 'hold') who.mode = 'chase'; } hit = null; if (this.bumpCool < 0 && Math.abs(this.speed) > 6) { this.bumpCool = 0.5; this.events.smash?.(who); } } // 大貨車直接把路障警車撞開
       this.struck = who.ghost || who.driver ? 'rival' : who.ai ? 'police' : 'parked'; this.struckCar = who; this.struckAgent = null; if (this.onBridge) { const b = bridgeCoord(p.x, p.z, B); if (Math.abs(b.t) > lim) set(b.s, Math.sign(b.t) * lim); } } }
     if (!this.onBridge) this.deck = null; return hit;
   }
   /** 長車身逐點檢查碰撞（fn 會直接推動傳入的點） */
-  along(T, r, fn) { const p = this.pos; let hit = null; for (const f of T?.heavy ? [5, 2.5, 0, -2.5, -5] : [0]) { const q = { x: p.x + Math.sin(this.heading) * f, y: p.y, z: p.z + Math.cos(this.heading) * f }, x = q.x, z = q.z, v = fn(q); if (v) { p.x += q.x - x; p.z += q.z - z; hit = v; } } return hit; }
+  along(T, r, fn) { const p = this.pos; let hit = null; for (const f of T?.heavy ? [T.half - 0.2, T.half / 2, 0, -T.half / 2, 0.2 - T.half] : [0]) { const q = { x: p.x + Math.sin(this.heading) * f, y: p.y, z: p.z + Math.cos(this.heading) * f }, x = q.x, z = q.z, v = fn(q); if (v) { p.x += q.x - x; p.z += q.z - z; hit = v; } } return hit; }
   sync(dt) {
     const p = this.pos, ty = this.onBridge ? 0.08 : heightAt(p.x, p.z, p.y) + (p.y > -0.5 ? 0.05 : 0.02); p.y = dt ? damp(p.y, ty, 16, dt) : ty;
     if (this.riding) {

@@ -1544,6 +1544,157 @@
       "clearanceY": 6.015,
       "roadClearHalfWidth": 12.9,
       "notes": "國道一號 ETC 感應門架（南段 236K），行車沿 Z 軸，正反兩面都有標誌。|x|<12.9 m 範圍內橫樑與設備下緣淨空 6.015 m；塔柱只在 |x|=13～14 m，碰撞請只放在兩側塔柱，不要用整個外框。牌面內容固定：「北上 西螺‧彰化」在 +X 側、「南下 斗南‧嘉義」在 -X 側，只適合放在 236K，rotation.y=0.590（依 freeway1_real.json 切線）。228K 請改用 freeway_etc_gantry.glb。etc_blue／etc_amber＝感應盒與警示燈，led_board＝電子看板。"
+    },
+    "heist_armored_van": {
+      "file": "heist_armored_van.glb",
+      "size": {
+        "w": 2.4,
+        "h": 2.8,
+        "d": 6.4
+      },
+      "bbox": {
+        "min": [
+          -1.2,
+          0.0,
+          -3.2
+        ],
+        "max": [
+          1.2,
+          2.8,
+          3.2
+        ]
+      },
+      "specSize": {
+        "w": 2.4,
+        "h": 2.8,
+        "d": 6.4
+      },
+      "triangles": 77206,
+      "vertices": 151682,
+      "materials": 27,
+      "fileBytes": 5978976,
+      "sha256": "a1f8bd6e8debb5e266ced56860b85986df7f8ad3b904d971feb6ff6231b37b4a",
+      "emissiveMaterials": [
+        "headlight",
+        "marker_amber",
+        "siren_blue",
+        "siren_red",
+        "taillight"
+      ],
+      "nodes": [
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr",
+        "body"
+      ],
+      "origin": "bottom-center",
+      "alignToGroundByBox3": true,
+      "nodeOriginAtJoint": true,
+      "pivots": {
+        "wheel_fl": [
+          0.9,
+          0.44,
+          2.08
+        ],
+        "wheel_fr": [
+          -0.9,
+          0.44,
+          2.08
+        ],
+        "wheel_rl": [
+          0.81,
+          0.44,
+          -1.75
+        ],
+        "wheel_rr": [
+          -0.81,
+          0.44,
+          -1.75
+        ],
+        "body": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "parents": {},
+      "dims": [
+        2.4,
+        2.8,
+        6.4
+      ],
+      "front": "+Z",
+      "wheelAxles": {
+        "wheel_fl": [
+          0.9,
+          0.44,
+          2.08
+        ],
+        "wheel_fr": [
+          -0.9,
+          0.44,
+          2.08
+        ],
+        "wheel_rl": [
+          0.81,
+          0.44,
+          -1.75
+        ],
+        "wheel_rr": [
+          -0.81,
+          0.44,
+          -1.75
+        ]
+      },
+      "wheelRadius": 0.44,
+      "notes": "雲林農會押運裝甲車，車頭 +Z，前後車牌 YUN-0777，兩側車身「雲林農會‧押運」，輪胎底部 Y=0。四個車輪節點原點就在輪軸，滾動改 wheel_*.rotation.x；前輪轉向請把 rotation.order 設成 \"YXZ\" 再改 rotation.y（建議不超過 ±0.45）。左側在 +X。輪胎半徑 0.44。headlight＝頭燈與霧燈，taillight＝尾燈與煞車燈，marker_amber＝示寬燈，siren_red／siren_blue＝警示燈，被劫時交替調整 emissiveIntensity 即可閃爍，平時設 0 是關燈。寬 2.4 含後照鏡，車身本體寬 2.2；後門在 -Z 端，不可開啟（單一車身）。"
+    },
+    "heist_vault_loot": {
+      "file": "heist_vault_loot.glb",
+      "size": {
+        "w": 3.2,
+        "h": 2.4,
+        "d": 2.6
+      },
+      "bbox": {
+        "min": [
+          -1.6,
+          0.0,
+          -1.3
+        ],
+        "max": [
+          1.6,
+          2.4,
+          1.3
+        ]
+      },
+      "specSize": {
+        "w": 3.2,
+        "h": 2.4,
+        "d": 2.6
+      },
+      "triangles": 44484,
+      "vertices": 74933,
+      "materials": 24,
+      "fileBytes": 3976596,
+      "sha256": "cbdacdac25c100264ed6bf132a4d962209c1b4a5359ef42ff8b5c3f42458f1aa",
+      "emissiveMaterials": [
+        "keypad_glow",
+        "vault_alarm"
+      ],
+      "nodes": [
+        "heist_vault_loot"
+      ],
+      "origin": "bottom-center",
+      "alignToGroundByBox3": true,
+      "dims": [
+        3.2,
+        2.4,
+        2.6
+      ],
+      "front": "+Z",
+      "notes": "金庫保險櫃與戰利品堆，正面 +Z，圓形金庫門固定微開，單一節點。金庫本體約 z=-1.30～-0.35，門與戰利品在前方地板 z=-0.35～1.30；地板高 0.06。vault_alarm＝頂部警報燈，keypad_glow＝鍵盤螢幕，兩者可調 emissiveIntensity 做閃爍。gold_bar 是高金屬度金塊，需要 scene.environment 才有反光。文字為通用「金庫重地‧非請勿入」，三個劫案地點都能共用。"
     }
   }
 }

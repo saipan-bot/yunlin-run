@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Colliders } from './geo.js';
 import { Plume } from './effects.js';
 
-export const HP = { scooter: 65, sedan: 100, sports: 115, police: 150, truck: 260 }, FUSE = 2.5;
+export const HP = { scooter: 65, sedan: 100, sports: 115, police: 150, truck: 260, armored: 360 }, FUSE = 2.5;
 const COOL = 0.35, SLOW = [1, 1, 0.88, 0.68, 0.68], TILT = [0, 0.02, 0.045, 0.085, 0.1], SMOKE = ['#e6e6ea', '#b9b9be', '#0b0a0b', '#1c1a1b'].map((c) => new THREE.Color(c));
 const clamp = THREE.MathUtils.clamp, rnd = (a, b) => a + Math.random() * (b - a), LIGHT = /glass|light|neon|siren|signal|sign|lamp/i;
 /** 0 完好、1 輕損、2 中損、3 重損、4 報廢（起火或焦殼） */
@@ -50,7 +50,7 @@ export class Damage {
   crash(P, n, what, car, agent) {
     const a = P.car, [nx, nz] = n; if (!P.riding || this.G.state !== 'play' || a.wrecked || a.burn != null) return; let vb = [0, 0]; if (car) vb = this.vel(car); else if (agent) { const q = agent.a; vb = [Math.sin(q.h) * agent.v, Math.cos(q.h) * agent.v]; }
     const e = this.closing(a, vb, nx, nz); if (e < 15 || this.t - (a.hitAt ?? -9) < COOL) return; const graze = clamp((e / (Math.abs(P.speed) * 3 + 1) - 0.15) / 0.35, 0.35, 1), cost = costOf(e) * graze; // 斜斜磨過護欄只算小刮
-    if (agent) car = this.wake(agent, cost); if (car) this.hit(car, cost * (a.T.heavy ? 1.5 : 1), nx, nz, e); this.hit(a, cost, -nx, -nz, e);
+    if (agent) car = this.wake(agent, cost); if (car) this.hit(car, cost * (a.T.heavy ? 1.5 : 1), nx, nz, e); this.hit(a, car?.convoy ? cost * 0.3 : cost, -nx, -nz, e);
     if (this.t - (P.bumpAt ?? -9) > 0.2) { this.spark(a, -nx, -nz); this.G.sound.crash(0.18 + Math.min(0.5, e / 160)); }
   }
   /** 兩台車互撞，雙方都扣；n 由 b 指向 a */
@@ -65,9 +65,10 @@ export class Damage {
   hit(v, cost, dx, dz, kmh = 30) {
     if (!v || v.gone || v.wrecked || v.burn != null || !(cost > 0) || this.t - (v.hitAt ?? -9) < COOL) return 0; v.hitAt = this.t;
     if (v.ghost) { this.G.multi.dent?.(v.ghost.id, cost, dx, dz); return 0; }
-    const d = cost * (v.T.heavy ? 0.45 : 1), was = stageOf(v); v.hp = Math.max(0, v.hp - d); this.log.hits++; this.mark(v, dx, dz, cost); const s = stageOf(v), P = v.driver;
+    if (v.convoy) { v.hitAt = this.t; this.G.heist?.vanHit(v, cost, dx, dz, kmh); return 0; }
+    const d = cost * (v.type === 'armored' ? 0.4 : v.T.heavy ? 0.45 : 1), was = stageOf(v); v.hp = Math.max(0, v.hp - d); this.log.hits++; this.mark(v, dx, dz, cost); const s = stageOf(v), P = v.driver;
     if (!P && !v.ai && kmh > 24) { const k = Math.min(6, kmh * 0.05) * (v.T.heavy ? 0.25 : 1); v.push = [(v.push?.[0] || 0) - dx * k, (v.push?.[1] || 0) - dz * k]; }
-    if (s === 4) this.ignite(v); else if (s === 3 && was < 3 && P && !v.warned) { v.warned = true; this.G.carWarn(P, 'bad'); } return d;
+    if (P) this.G.heist?.spill(P, cost, kmh); if (s === 4) this.ignite(v); else if (s === 3 && was < 3 && P && !v.warned) { v.warned = true; this.G.carWarn(P, 'bad'); } return d;
   }
   /** 記住凹痕位置（車身座標），最多四處，同一處越撞越深 */
   mark(v, dx, dz, cost) {
@@ -132,7 +133,7 @@ export class Damage {
   /** 引擎蓋冒煙、黑煙火星與火焰 */
   fume(v, s, dt, night) {
     if (s < 2) return; const G = this.G, d = Math.min(...G.drivers().map((P) => Math.hypot(P.pos.x - v.x, P.pos.z - v.z))); if (d > 170) return; const P = v.driver, sp = P ? P.speed : v.speed || 0, sn = Math.sin(v.h), cs = Math.cos(v.h), H = v.T.heavy, L = v.T.len / 2, wide = v.T.car ? 0.5 : 0.15, first = P?.view === 1 ? 0.35 : 1;
-    const at = (f, w) => { const z = f + rnd(-0.25, 0.25), x = rnd(-w, w); return [v.x + sn * z + cs * x, v.z + cs * z - sn * x]; }, hood = H ? L - 0.5 : v.T.car ? L - 0.75 : 0.1, y = v.pos.y + (H ? 1.9 : v.T.car ? 0.86 : 0.62), cvx = sn * sp * 0.35, cvz = cs * sp * 0.35, big = H ? 1.6 : v.T.car ? 1 : 0.7;
+    const at = (f, w) => { const z = f + rnd(-0.25, 0.25), x = rnd(-w, w); return [v.x + sn * z + cs * x, v.z + cs * z - sn * x]; }, hood = H ? L - 0.5 : v.T.car ? L - 0.75 : 0.1, y = v.pos.y + (H ? (v.type === 'armored' ? 1.5 : 1.9) : v.T.car ? 0.86 : 0.62), cvx = sn * sp * 0.35, cvz = cs * sp * 0.35, big = H ? 1.6 : v.T.car ? 1 : 0.7;
     const go = (key, rate, fn) => { let n = (v[key] = Math.min(6, (v[key] || 0) + dt * rate)); while (n >= 1) { n--; fn(); } v[key] = n; };
     if (s === 2) go('sA', 13, () => { const [x, z] = at(hood, wide); this.smoke.emit(x, y, z, cvx + rnd(-0.5, 0.5), rnd(0.9, 1.9), cvz + rnd(-0.5, 0.5), 0.42 * big, rnd(1.1, 1.9), 0.4 * first, 1.1, SMOKE[Math.random() < 0.6 ? 0 : 1]); });
     else if (s === 3) { go('sA', 24, () => { const [x, z] = at(hood, wide); this.smoke.emit(x, y, z, cvx + rnd(-0.6, 0.6), rnd(1.3, 2.6), cvz + rnd(-0.6, 0.6), 0.55 * big, rnd(1.4, 2.6), 0.66 * first, 1.4, SMOKE[Math.random() < 0.75 ? 2 : 3]); }); go('sB', 7, () => { const [x, z] = at(hood, wide); this.fire.emit(x, y, z, cvx + rnd(-1.2, 1.2), rnd(1.5, 4), cvz + rnd(-1.2, 1.2), rnd(0.05, 0.1), rnd(0.6, 1.2), 1, 0, 3); }); }

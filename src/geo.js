@@ -2,7 +2,7 @@
 export const WORLD_SCALE = 0.5;
 export const BOUNDS = { minX: -440, maxX: 920, minZ: -640, maxZ: 1310 };
 /** 國道一號（中山高速公路）：中心線與設施位置來自 data/freeway1_real.json（OpenStreetMap 真實 S 彎），s 由北往南、o 東正西負 */
-export const FREEWAY = { name: '國道一號', p: [], len: 0, half: 13, south: [-9.5, -6, -2.5], north: [9.5, 6, 2.5], etc: [], bridges: [], real: null };
+export const FREEWAY = { name: '國道一號', p: [], len: 0, half: 13, south: [-9.5, -6, -2.5], north: [9.5, 6, 2.5], etc: [], turns: [], bridges: [], real: null };
 export const DECK_H = 5.4, ICS = [];
 const FG = new Map(), FC = 32, FR = 104, OPEN = 26;
 function setFreeway(real) {
@@ -39,7 +39,9 @@ export function fwPos(s, o = 0) {
 export const fwZ = (z) => { const P = FREEWAY.p; for (let i = 0; i < P.length - 1; i++) if (P[i + 1].z >= z) return P[i].s + (P[i + 1].s - P[i].s) * ((z - P[i].z) / (P[i + 1].z - P[i].z)); return FREEWAY.len; };
 export const onFreeway = (x, z, pad = 0) => { const f = fwAt(x, z); return !!f && Math.abs(f.o) < 13.4 + pad && f.s > -6 && f.s < FREEWAY.len + 6; };
 /** 兩端的中央分隔帶開口，讓車子迴轉 */
-export const fwOpen = (s) => s < OPEN || s > FREEWAY.len - OPEN;
+export const fwOpen = (s) => s < OPEN || s > FREEWAY.len - OPEN || FREEWAY.turns.some((t) => Math.abs(s - t) < TURN);
+/** 227K 與 236K 的中央緊急迴轉道（半寬 22 公尺） */
+export const TURN = 22;
 /** 跨越橋座標：t 離橋中心線的橫向距離，h 引道高度 */
 export function overAt(f, o) { const t = (f.s - o.s - o.k * f.o) / Math.hypot(1, o.k), a = Math.abs(f.o), w = f.o < 0 ? o.W : o.E, u = Math.max(0, Math.min(1, (w - 1 - a) / (w - 18))); return { t, h: a > w ? 0 : DECK_H * u * u * (3 - 2 * u) }; }
 /** 國道橋面、跨越橋與引道的高度；不在上面就回 null（y：目前高度，用來分辨橋上或橋下） */

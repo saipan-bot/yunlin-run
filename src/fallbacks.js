@@ -263,7 +263,23 @@ function semiTruck() {
   for (const s of [-1, 1]) { sign(B, '雲林農產直送', 6.4, 0.95, s * 1.31, 2.95, -1.5, { bg: '#eceff0', fg: '#1c6b3a', ry: s * Math.PI / 2, w: 1024, h: 152 }); slab(B, lit('headlight', '#fff3d6', 2.2), 0.5, 0.2, 0.06, s * 0.85, 1.05, 6.72); slab(B, lit('taillight', '#ff2a22', 1.6), 0.42, 0.18, 0.06, s * 0.95, 1.05, -6.72); const m = lit('marker_amber', '#ffae2a', 2.2); for (let i = 0; i < 5; i++) slab(B, m, 0.05, 0.09, 0.2, s * 1.3, 1.3, -6 + i * 2.2); slab(B, m, 0.24, 0.09, 0.06, s * 0.8, 3.72, 6.2); }
   R.add(B); for (const [n, sx, z] of [['wheel_fl', 1, 5.1], ['wheel_fr', -1, 5.1], ['wheel_ml', 1, 2.6], ['wheel_mr', -1, 2.6], ['wheel_rl', 1, -4.8], ['wheel_rr', -1, -4.8]]) { const g = new THREE.Group(), q = new Kit(), c = (mat, col, r, w, dx, dz) => q.add(new THREE.CylinderGeometry(r, r, w, 18).rotateZ(Math.PI / 2).translate(dx, 0, dz), mat, col); g.name = n; for (const dz of n[6] === 'r' ? [0, -1.15] : [0]) { c(M.matte, '#17181b', 0.5, 0.44, 0, dz); c(M.metal, '#c9ced6', 0.28, 0.03, sx * 0.23, dz); } g.add(q.build()); g.position.set(sx * 1.02, 0.5, z); R.add(g); } return R;
 }
+/** 押運裝甲車：白藍車身、車頂紅藍警示燈，輪子可單獨轉動 */
+function armoredVan() {
+  const R = new THREE.Group(), B = new THREE.Group(), k = new Kit(), P = '#e9edf0', D = '#16202b'; B.name = 'body';
+  k.box(M.gloss, P, 2.14, 1.9, 4.1, 0, 1.62, -1.05); k.box(M.gloss, P, 2.06, 0.95, 1.3, 0, 1.05, 2.45); k.box(M.gloss, P, 2.06, 0.9, 1.1, 0, 2.02, 1.35); k.box(M.gloss, '#1b3f8f', 2.18, 0.34, 6.1, 0, 1.12, 0); k.box(M.matte, '#22262c', 2.1, 0.36, 6.2, 0, 0.6, 0); k.box(M.metal, '#5d646c', 2.3, 0.42, 0.24, 0, 0.62, 3.1); k.box(M.gloss, D, 1.8, 0.62, 0.1, 0, 2.06, 1.92, -0.14);
+  for (const s of [-1, 1]) { k.box(M.gloss, D, 0.06, 0.5, 0.7, s * 1.04, 2.05, 1.35); k.box(M.gloss, D, 0.05, 0.26, 0.6, s * 1.08, 2.1, -0.9); k.box(M.metal, '#aab1b8', 0.04, 1.7, 0.98, s * 0.5, 1.6, -3.12); } k.box(M.metal, '#5d646c', 0.12, 0.34, 0.1, 0.12, 1.5, -3.16); k.box(M.matte, '#22262c', 1.5, 0.07, 0.36, 0, 2.6, 0.4); B.add(k.build());
+  slab(B, lit('siren_red', '#ff2030', 0.5), 0.6, 0.16, 0.28, 0.4, 2.7, 0.4); slab(B, lit('siren_blue', '#2050ff', 0.5), 0.6, 0.16, 0.28, -0.4, 2.7, 0.4); const hl = lit('headlight', '#fff3d6', 2.2), tl = lit('taillight', '#ff2a22', 1.6); for (const s of [-1, 1]) { slab(B, hl, 0.4, 0.2, 0.06, s * 0.74, 1.1, 3.12); slab(B, tl, 0.18, 0.36, 0.05, s * 0.94, 1.0, -3.13); sign(B, '雲林押運', 2.4, 0.5, s * 1.09, 1.75, -1.1, { bg: '#e9edf0', fg: '#1b3f8f', ry: s * Math.PI / 2, w: 512, h: 108 }); }
+  R.add(B); wheels(R, 0.44, 0.3, 0.88, 2.08, -1.75); return R;
+}
+/** 金庫戰利品：敞開的庫門、金條堆與鈔票箱，底部貼地 */
+function vaultLoot() {
+  const R = new THREE.Group(), k = new Kit(), S = '#7d868f', G = '#f0b72f'; k.box(M.metal, '#4c535b', 3.2, 0.06, 2.6, 0, 0.03, 0); k.box(M.metal, S, 2.5, 2.3, 0.4, -0.25, 1.2, -1.05); for (const s of [-1, 1]) k.box(M.metal, S, 0.3, 2.3, 0.6, -0.25 + s * 1.1, 1.2, -0.65); k.box(M.matte, '#14181f', 1.8, 1.8, 0.06, -0.25, 1.15, -0.82);
+  const d = new THREE.CylinderGeometry(0.92, 0.92, 0.26, 28).rotateZ(Math.PI / 2).translate(1.36, 1.15, 0.2); k.add(d, M.metal, '#aeb6be'); for (let i = 0; i < 3; i++) k.box(M.metal, '#e4e8ec', 0.08, 1.1, 0.09, 1.2, 1.15, 0.2, (i * Math.PI) / 3);
+  for (let y = 0; y < 4; y++) for (let i = 0; i < 4 - y; i++) for (const z of [0.1, 0.45]) k.box(M.gloss, G, 0.34, 0.13, 0.3, -1.1 + i * 0.38 + y * 0.19, 0.13 + y * 0.14, z); for (let i = 0; i < 6; i++) k.box(M.matte, i % 2 ? '#4f9a63' : '#79b98a', 0.36, 0.16, 0.22, 0.2 + (i % 3) * 0.05, 0.14 + (i % 3) * 0.17, 0.75 + (i > 2 ? 0.28 : 0));
+  R.add(k.build()); slab(R, lit('vault_alarm', '#ff2a22', 2.4), 0.3, 0.14, 0.14, -0.25, 2.34, -0.86); slab(R, lit('keypad_glow', '#35f0b0', 2), 0.2, 0.26, 0.05, 0.86, 1.3, -0.33); return R;
+}
 export const FALLBACKS = {
+  'heist_armored_van.glb': armoredVan, 'heist_vault_loot.glb': vaultLoot,
   'freeway_etc_gantry.glb': etcGantry, 'freeway_etc_gantry_south.glb': etcGantry, 'freeway_service_area.glb': serviceArea, 'freeway_semi_truck.glb': semiTruck,
   'huwei_puppet_museum.glb': puppetMuseum, 'huwei_joint_office.glb': jointOffice, 'huwei_sugar_factory.glb': sugarFactory, 'huwei_iron_bridge.glb': ironBridge, 'huwei_hsr_station.glb': hsrStation,
   'gta_sports_car.glb': sportsCar, 'gta_police_car.glb': policeCar, 'gta_palm_neon.glb': palm,

@@ -47,6 +47,12 @@ export class Sound {
   sputter(bad) { for (let i = 0; i < (bad ? 4 : 2); i++) { this.burst(i * 0.09 + Math.random() * 0.03, 0.07, 0.6, 420); this.tone(74 - i * 5, i * 0.09, 0.08, 0.16, 'square', 40); } }
   star() { [988, 1319].forEach((f, i) => this.tone(f, i * 0.07, 0.16, 0.09, 'square')); this.tone(220, 0, 0.35, 0.12, 'sawtooth', 160); }
   lost() { [784, 659, 523].forEach((f, i) => this.tone(f, i * 0.1, 0.25, 0.08, 'triangle')); }
+  /** 電鑽：尖聲馬達加金屬摩擦 */
+  drill(k = 1) { this.tone(210 + Math.random() * 40, 0, 0.32, 0.05 * k, 'sawtooth', 250); this.tone(1480 + Math.random() * 260, 0, 0.3, 0.018 * k, 'square', 1700); this.burst(0, 0.3, 0.09 * k, 5200); }
+  /** 金庫警報：兩聲高低音 */
+  vaultAlarm(k = 1) { for (let i = 0; i < 2; i++) { this.tone(988, i * 0.6, 0.3, 0.07 * k, 'square'); this.tone(740, i * 0.6 + 0.3, 0.3, 0.07 * k, 'square'); } }
+  /** 點鈔與掉鈔：一疊紙快速翻過 */
+  bills() { for (let i = 0; i < 9; i++) this.burst(i * 0.045, 0.04, 0.16, 6800); this.tone(1760, 0.42, 0.2, 0.05, 'triangle'); }
   cash() { [1319, 1760, 2217].forEach((f, i) => this.tone(f, i * 0.05, 0.22, 0.06, 'triangle')); }
   passed() { for (const [f, t, d] of [[57, 0, 0.5], [64, 0, 0.5], [69, 0, 0.5], [60, 0.45, 0.5], [67, 0.45, 0.5], [72, 0.45, 0.5], [62, 0.9, 1.8], [69, 0.9, 1.8], [74, 0.9, 1.8], [78, 0.9, 1.8]]) this.tone(440 * 2 ** ((f - 69) / 12), t, d, 0.075, 'sawtooth'); this.burst(0.9, 1.2, 0.5, 5000); }
   doom() { this.tone(110, 0, 2.4, 0.24, 'sawtooth', 41); this.tone(55, 0, 2.6, 0.35, 'sine', 32); this.burst(0, 1.6, 0.8, 260); }
@@ -65,7 +71,7 @@ export class Sound {
   fail() { [392, 370, 349, 330].forEach((f, i) => this.tone(f, i * 0.32, i === 3 ? 1.1 : 0.3, 0.11, 'triangle')); this.tone(98, 1, 1.2, 0.2, 'sine', 65); this.bell(392, 1.7); }
 
   update(dt, { riding, type, speed, throttle, night, river, paused, siren = 0, skid = 0, nos = false, music = true }) {
-    if (!this.ctx) return; const t = this.ctx.currentTime, E = { sports: [48, 128, 1.25, 1500], police: [44, 112, 1.1, 1100], sedan: [40, 100, 0.95, 900], truck: [24, 62, 1.5, 620] }[type] || [42, 95, 1, 900], sp = Math.abs(speed), gear = type === 'scooter' ? sp / 26 : ((sp % 11.5) / 11.5) * 0.62 + sp / 70, k = Math.min(1.5, gear), f = E[0] + k * E[1] + (throttle ? 10 : 0); // 汽車有換檔的轉速起伏
+    if (!this.ctx) return; const t = this.ctx.currentTime, E = { sports: [48, 128, 1.25, 1500], police: [44, 112, 1.1, 1100], sedan: [40, 100, 0.95, 900], truck: [24, 62, 1.5, 620], armored: [30, 74, 1.4, 760] }[type] || [42, 95, 1, 900], sp = Math.abs(speed), gear = type === 'scooter' ? sp / 26 : ((sp % 11.5) / 11.5) * 0.62 + sp / 70, k = Math.min(1.5, gear), f = E[0] + k * E[1] + (throttle ? 10 : 0); // 汽車有換檔的轉速起伏
     this.o1.frequency.setTargetAtTime(f, t, 0.07); this.o2.frequency.setTargetAtTime(f / 2, t, 0.07); this.ef.frequency.setTargetAtTime(190 + k * E[3] + (throttle ? 160 : 0), t, 0.1); this.eg.gain.setTargetAtTime(riding && !paused ? (0.03 + Math.min(1, k) * 0.042 + (throttle ? 0.018 : 0)) * E[2] : 0, t, 0.12);
     const w = sp / 30; this.wg.gain.setTargetAtTime(0.03 + w * 0.08 + river * 0.1, t, 0.4); this.wf.frequency.setTargetAtTime(420 + w * 500, t, 0.4);
     this.sg.gain.setTargetAtTime(paused ? 0 : siren * siren * 0.075, t, 0.15); this.kg.gain.setTargetAtTime(paused ? 0 : skid * 0.16, t, 0.05); this.ng.gain.setTargetAtTime(nos && !paused ? 0.14 : 0, t, 0.06); this.radio.update(music ? (riding ? 0.5 : 0.16) * (paused ? 0.45 : 1) : 0, !riding || paused);
