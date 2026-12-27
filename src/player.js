@@ -4,8 +4,8 @@ import { BOUNDS, BRIDGE, BRIDGES, FLOOD, FREEWAY, bridgeCoord, bridgePoint, deck
 import { walker } from './fallbacks.js';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), damp = THREE.MathUtils.damp, clamp = THREE.MathUtils.clamp;
-/** 玩家的鏡頭偏好，單人與雙人分割共用：視野角、拖曳靈敏度、震動 */
-export const VIEW = { fov: 58, sens: 1, shake: 1 };
+/** 玩家的鏡頭偏好，單人與雙人分割共用：視野角、靈敏度、震動、滑鼠轉鏡頭（free 移動轉動、drag 按住拖曳） */
+export const VIEW = { fov: 58, sens: 1, shake: 1, mouseLook: 'free' };
 export const VIEWS = ['第三人稱', '第一人稱', '高空俯瞰'];
 
 export const BINDS = { f: ['KeyW', 'ArrowUp'], b: ['KeyS', 'ArrowDown'], l: ['KeyA', 'ArrowLeft'], r: ['KeyD', 'ArrowRight'], run: ['ShiftLeft', 'ShiftRight'], brake: ['Space'] };
@@ -20,10 +20,23 @@ export class Player {
     this.camPos = new THREE.Vector3(); this.camLook = new THREE.Vector3(); this.snap = true; this.events = {};
     this.binds = BINDS; this.bind();
   }
+  /** 轉鏡頭：滑鼠、觸控、手寫筆共用 */
+  turn(dx, dy) { if (!dx && !dy) return; this.yaw = wrap(this.yaw - dx * 0.0052 * VIEW.sens); this.orbit = clamp(this.orbit + dy * 0.004 * VIEW.sens, -0.35, 1.25); this.idle = 0; }
+  get locked() { return document.pointerLockElement === this.dom; }
+  /** 放開滑鼠：忘掉上一個座標，並解除鎖定，游標才能去按選單 */
+  release() { this.hover = null; if (this.locked) document.exitPointerLock?.(); }
   bind() {
-    const el = this.dom; let drag = null;
-    el.addEventListener('pointerdown', (e) => { drag = [e.clientX, e.clientY]; el.setPointerCapture?.(e.pointerId); });
-    el.addEventListener('pointermove', (e) => { if (!drag) return; this.yaw = wrap(this.yaw - (e.clientX - drag[0]) * 0.0052 * VIEW.sens); this.orbit = THREE.MathUtils.clamp(this.orbit + (e.clientY - drag[1]) * 0.004 * VIEW.sens, -0.35, 1.25); drag = [e.clientX, e.clientY]; this.idle = 0; });
+    const el = this.dom; let drag = null; this.hover = null; this.canLook ??= () => true; const free = (e) => e.pointerType === 'mouse' && VIEW.mouseLook === 'free';
+    el.addEventListener('pointerdown', (e) => {
+      if (!free(e)) { drag = [e.clientX, e.clientY]; el.setPointerCapture?.(e.pointerId); return; }
+      if (e.button || this.locked || !this.canLook()) return; try { el.requestPointerLock?.()?.catch?.(() => {}); } catch { /* 不能鎖定時，移動滑鼠照樣能轉 */ }
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (!free(e)) { if (!drag) return; this.turn(e.clientX - drag[0], e.clientY - drag[1]); drag = [e.clientX, e.clientY]; return; }
+      if (!this.canLook()) { this.hover = null; return; } const h = this.hover, lock = this.locked, dx = lock ? e.movementX : h ? e.clientX - h[0] : 0, dy = lock ? e.movementY : h ? e.clientY - h[1] : 0; this.hover = lock ? null : [e.clientX, e.clientY];
+      if (Math.abs(dx) > 250 || Math.abs(dy) > 250) return; this.turn(dx, dy); // 濾掉瀏覽器偶發的大跳動
+    });
+    el.addEventListener('pointerleave', () => (this.hover = null));
     for (const n of ['pointerup', 'pointercancel']) el.addEventListener(n, () => (drag = null));
     el.addEventListener('wheel', (e) => { e.preventDefault(); this.dist = THREE.MathUtils.clamp(this.dist * (1 + Math.sign(e.deltaY) * 0.1), 4, 22); }, { passive: false });
   }
@@ -70,7 +83,7 @@ export class Player {
     if (T.car) { this.vh = wrap(this.vh + wrap(this.heading - this.vh) * (1 - Math.exp(-dt * (slide ? 1.9 : Math.abs(this.drift) > 0.3 ? 4.2 : 8.5)))); this.drift = a > 3 ? wrap(this.heading - this.vh) : 0; if (a < 3) this.vh = this.heading; if (Math.abs(this.drift) > 1.05) this.vh = wrap(this.heading - Math.sign(this.drift) * 1.05); } else { this.vh = this.heading; this.drift = 0; }
     this.pos.x += Math.sin(this.vh) * this.speed * dt; this.pos.z += Math.cos(this.vh) * this.speed * dt;
     this.lean = damp(this.lean, T.car ? this.steer * Math.min(1, a / 18) * 0.055 : -this.steer * Math.min(1, a / 13) * 0.42, 8, dt); this.dive = damp(this.dive || 0, T.car ? (brake || (f < 0 && v > 1) ? 0.03 : f > 0 && a < max * 0.8 ? -0.022 : 0) : 0, 6, dt);
-    if (this.idle > 1.6 && a > 2) this.yaw = damp(this.yaw, 0, 2.6, dt);
+    if (this.idle > 2.2 && this.speed > 2) this.yaw = damp(this.yaw, 0, 2.6, dt);
   }
   walk(dt, f, s, run) {
     const cam = this.heading0 ?? this.heading; if (this.view === 1) { this.heading = wrap(this.heading + s * 2.2 * dt); }
@@ -119,7 +132,7 @@ export class Player {
     const fp = this.view === 1; this.walker.visible = !this.riding && !fp; if (this.riding) { const T = this.car.T, s = Math.sin(this.heading), c = Math.cos(this.heading), z = T.car ? T.len / 2 : 0.75; this.lamp.position.set(p.x + s * z, p.y + (T.car ? 0.8 : 1.05), p.z + c * z); this.lampT.position.set(p.x + s * 16, p.y - 0.2, p.z + c * 16); }
   }
   updateCamera(dt) {
-    const p = this.pos, cam = this.camera, T = this.riding ? this.car.T : null, h = this.riding ? wrap(this.heading - this.drift * 0.55) : (this.heading0 ??= this.heading); if (this.riding) this.heading0 = this.heading; else if (this.idle > 2.5 && this.speed > 1 && this.view === 0) this.heading0 = wrap(this.heading0 + wrap(this.heading - this.heading0) * Math.min(1, dt * 0.7));
+    const p = this.pos, cam = this.camera, T = this.riding ? this.car.T : null, h = this.riding ? wrap(this.heading - this.drift * 0.55) : (this.heading0 ??= this.heading); if (this.riding) this.heading0 = this.heading; else if (this.idle > 2.5 && this.speed > 1 && this.view === 0) this.heading0 = wrap(this.heading0 + wrap(this.heading - this.heading0 - this.yaw) * Math.min(1, dt * 0.7));
     const pos = new THREE.Vector3(), look = new THREE.Vector3(); let fov = VIEW.fov;
     if (this.view === 1) { const a = this.heading + this.yaw, [eye, fw] = T ? T.eye : [1.6, 0.12]; pos.set(p.x + Math.sin(this.heading) * fw, p.y + eye, p.z + Math.cos(this.heading) * fw); const el = -(this.orbit - 0.3) * 0.9; look.set(pos.x + Math.sin(a) * Math.cos(el) * 10, pos.y + Math.sin(el) * 10, pos.z + Math.cos(a) * Math.cos(el) * 10); fov = VIEW.fov + 14; this.snap = true; }
     else if (this.view === 2) { const a = h + this.yaw, D = 52 + this.dist * 3.6; pos.set(p.x - Math.sin(a) * D * 0.52, p.y + D, p.z - Math.cos(a) * D * 0.52); look.set(p.x + Math.sin(a) * 9, p.y, p.z + Math.cos(a) * 9); fov = VIEW.fov - 8; }
