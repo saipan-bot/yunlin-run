@@ -35,6 +35,9 @@ const progress = (f, msg) => { $('bar').style.width = `${Math.round(f * 100)}%`;
 const showError = (html) => { $('loading').hidden = true; $('error').hidden = false; $('error').innerHTML = html; };
 
 class Game {
+  /** 只要離開遊玩狀態（選單、地圖、大廳、過場、結算…），就把鎖住的滑鼠還給玩家 */
+  get state() { return this._state; }
+  set state(v) { this._state = v; if (v !== 'play') this.player?.release(); }
   async boot() {
     if (location.protocol === 'file:') throw new Error('FILE');
     progress(0.03, '攤開雲林地圖…');
@@ -196,6 +199,8 @@ class Game {
 
   // ── 輸入 ──
   bindInput() {
+    this.player.canLook = () => this.state === 'play' && $('chatform').hidden;
+    document.addEventListener('pointerlockchange', () => { const P = this.player; P.hover = null; if (!P.locked) return; if (!P.canLook()) return P.release(); if (!this.lockTip) { this.lockTip = true; this.toast('🖱️ 已鎖定滑鼠 360° 轉鏡頭・按 <kbd>Esc</kbd> 釋放游標'); } });
     const block = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab']), P = this.player;
     addEventListener('keydown', (e) => {
       if (this.settings?.on) return; if (/INPUT|TEXTAREA/.test(e.target.tagName)) return; const c = e.code; if ((e.ctrlKey && !(this.p2 && c === 'ControlRight')) || e.metaKey || e.altKey) { if (!this.p2 || c === 'KeyW') return; } if (this.state === 'lobby') { if (c === 'Escape') this.multi.close(); return; } if (this.state === 'heist') { if (c === 'Escape' || (c === 'KeyB' && !e.repeat)) { e.preventDefault(); this.heist.close(); } return; }
