@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id), KEY = 'yunlin.settings.v1', MUTE 
 /** 100% 解析度：跟著螢幕走，最高 2 倍 */
 const baseRatio = () => Math.min(2, globalThis.devicePixelRatio || 1);
 
-export const DEFAULTS = { preset: 'high', scale: 100, dyn: true, shadow: 2048, view: 'mid', fx: 'high', traffic: 'high', cap: 0, fps: false, muted: false, master: 100, sfx: 100, music: 100, station: 0, fov: 58, sens: 100, shake: 100, north: false, hints: true, pin: false };
+export const DEFAULTS = { preset: 'high', scale: 100, dyn: true, shadow: 2048, view: 'mid', fx: 'high', traffic: 'high', cap: 0, fps: false, muted: false, master: 100, sfx: 100, music: 100, station: 0, fov: 58, sens: 100, mouseLook: 'free', shake: 100, north: false, hints: true, pin: false };
 export const PRESETS = {
   low: { scale: 75, shadow: 0, view: 'near', fx: 'low', traffic: 'low', dyn: true },
   mid: { scale: 100, shadow: 1024, view: 'mid', fx: 'mid', traffic: 'mid', dyn: true },
@@ -38,7 +38,8 @@ const PAGES = {
   ],
   ctl: [
     { k: 'fov', t: '鏡頭視野角', d: '數字越大，看到的範圍越寬', r: [50, 75, 1, '°'] },
-    { k: 'sens', t: '鏡頭靈敏度', d: '拖曳畫面轉鏡頭的速度', r: [50, 200, 5, '%'] },
+    { k: 'sens', t: '鏡頭靈敏度', d: '滑鼠或觸控轉動鏡頭的速度', r: [50, 200, 5, '%'] },
+    { k: 'mouseLook', t: '滑鼠轉鏡頭', d: '「移動轉動」點一下畫面會鎖定滑鼠，按 Esc 放開', o: [['free', '移動轉動'], ['drag', '按住拖曳']] },
     { k: 'shake', t: '鏡頭震動', d: '撞車與爆炸時的晃動', o: [[0, '關閉'], [50, '弱'], [100, '強']] },
     { k: 'north', t: '小地圖朝向', d: '也可以按小地圖上的 N', o: [[true, '北方朝上'], [false, '車頭朝上']] },
     { k: 'hints', t: '顯示按鍵提示', d: '也可以按工具列的 ⌨', cls: 'keys' },
@@ -84,6 +85,7 @@ export class Settings {
   _station(i) { const s = this.G.sound.station === i ? STATIONS[i] : this.G.sound.tune(i); $('radio').textContent = `${s.icon} ${s.name}`; }
   _fov(n) { VIEW.fov = n; }
   _sens(n) { VIEW.sens = n / 100; }
+  _mouseLook(k) { VIEW.mouseLook = k; this.G.player.release(); }
   _shake(n) { VIEW.shake = n / 100; }
   _north(on) { this.G.mini.north = on; }
   _hints(on) { $('hints').classList.toggle('min', !on); $('hints').classList.toggle('pin', on && this.v.pin); }
