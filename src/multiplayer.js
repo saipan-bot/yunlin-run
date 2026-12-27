@@ -1,13 +1,15 @@
-// 多人：線上房間（PeerJS 星狀中繼＋同瀏覽器分頁頻道）、聊天、國道衝刺賽、合作逃離、同機雙人分割畫面
+// 多人：線上房間（PeerJS 直連＋公開中繼＋同瀏覽器分頁頻道，三條路並行）、聊天、國道衝刺賽、合作逃離、同機雙人分割畫面
 import * as THREE from 'three';
 import { FREEWAY, fwAt, fwPos, fwZ } from './geo.js';
 import { walker } from './fallbacks.js';
 import { FONT } from './textures.js';
 import { BINDS, Player, VIEW } from './player.js';
+import { Relay } from './relay.js';
 import { COLORS, MAX, PRIZES, formation, sendGap } from './crew.js';
 
 const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const LIB = ['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'], SRI = 'sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR';
+const ICE = ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'].map((urls) => ({ urls }));
 const ROOM = /^YL-\d{4}$/, MODES = { free: '🌆 自由同樂', race: '🏁 國道極速衝刺賽', coop: '🤝 雙城合作逃離', heist: '💰 雲林大劫案（搶劫）' }, CARS = ['scooter', 'sports', 'police', 'sedan', 'truck', 'armored'];
 const QUICK = ['國道飆起來！', '西螺服務區集合！', '小心國道警車！', '等我一下！'], NICKS = ['西螺車神', '虎尾飆仔', '濁水溪浪子', '國道阿凱', '醬油快遞', '布袋戲飆客', '麻糬車隊長'];
 const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -23,32 +25,76 @@ function loadPeer() {
 }
 const WHY = { network: '連不上配對伺服器', 'server-error': '配對伺服器沒有回應', 'socket-error': '連不上配對伺服器', 'socket-closed': '配對伺服器中斷', 'browser-incompatible': '這個瀏覽器不支援 WebRTC', 'peer-unavailable': '找不到這個房號，請確認房主還開著', webrtc: '兩台裝置之間的網路擋住了直連' };
 
-/** 傳輸層：同一則訊息可能走兩條路，用「發送者＋序號」去重 */
+/** 位置與搶劫狀態會一直更新，晚到就沒用了；其他訊息一則都不能漏 */
+const flow = (m) => (m.t === 's' ? 100 : m.t === 'hu' && m.k === 'st' ? 250 : 0), LATE = 300;
+/** 傳輸層：同一則訊息可能走三條路（分頁頻道、直連、中繼），用「發送者＋序號」去重 */
 class Net {
-  constructor(on, status) { Object.assign(this, { on, status, id: uid(), seq: 0, last: new Map(), conns: new Map(), host: false, hostId: null, live: false, peer: null }); }
+  constructor(on, status, crew) { Object.assign(this, { on, status, crew, id: uid(), seq: 0, who: new Map(), conns: new Map(), sent: new Map(), host: false, hostId: null, live: false, peer: null, relay: null, calling: null, tries: 0, hostAt: 0 }); }
   open(code, host) {
-    this.close(); this.code = code; this.host = host; this.hostId = host ? this.id : null; this.live = true; this.last.clear(); const mine = (this.run = {});
+    this.close(); this.code = code; this.host = host; this.hostId = host ? this.id : null; this.live = true; this.born = this.hostAt = performance.now(); const mine = (this.run = {});
     if ('BroadcastChannel' in window) { this.bc = new BroadcastChannel('yunlin-run-room-' + code); this.bc.onmessage = (e) => this.take(e.data, null); }
+    this.relay = new Relay('yunlin-run/v5/r/' + code, host, { data: (m, l) => this.run === mine && this.take(m, null, l), up: () => this.run === mine && this.status('relay') }); return this.call();
+  }
+  /** 向配對伺服器報到；隊友接著撥給房主 */
+  call() {
+    const mine = this.run, { code, host } = this;
     return loadPeer().then((Peer) => new Promise((ok, no) => {
-      if (this.run !== mine) return; const p = (this.peer = host ? new Peer('yunlin-run-v5-' + code, { debug: 0 }) : new Peer({ debug: 0 })), t = setTimeout(() => no(new Error('network')), 8000);
-      p.on('open', () => { clearTimeout(t); if (this.run !== mine) return p.destroy(); if (!host) this.link(p.connect('yunlin-run-v5-' + code, { reliable: true })); ok(); });
-      p.on('connection', (c) => { if (host) this.link(c); else c.close(); }); p.on('error', (e) => { clearTimeout(t); if (this.run === mine) { no(new Error(e.type)); this.status(e.type); } });
-      p.on('disconnected', () => { if (this.run === mine && !p.destroyed) setTimeout(() => { if (this.run === mine && !p.destroyed) p.reconnect(); }, 2500); });
+      if (this.run !== mine) return; const opt = { debug: 0, config: { iceServers: ICE } }, p = (this.peer = host ? new Peer('yunlin-run-v5-' + code, opt) : new Peer(opt)), t = setTimeout(() => no(new Error('network')), 8000);
+      p.on('open', () => { clearTimeout(t); if (this.run !== mine) return p.destroy(); this.dial(); ok(); });
+      p.on('connection', (c) => { if (host) this.link(c); else c.close(); }); p.on('error', (e) => { clearTimeout(t); if (this.run !== mine) return; no(new Error(e.type)); if (e.type === 'peer-unavailable') this.miss(this.calling); this.status(e.type); });
+      p.on('disconnected', () => { if (this.run === mine && !p.destroyed) setTimeout(() => { if (this.run === mine) this.revive(p); }, 2500); });
     }));
   }
+  revive(p) { if (!p.destroyed && p.disconnected) try { p.reconnect(); } catch { /* 下次回到前景再試 */ } }
+  dial() { const p = this.peer; if (this.host || !this.live || !p?.open || this.conns.size || this.calling) return; const c = p.connect('yunlin-run-v5-' + this.code, { reliable: true, serialization: 'json' }); if (!c) return; this.calling = c; this.link(c); setTimeout(() => { if (!c.open) this.miss(c); }, 10000); }
+  /** 這次沒撥通：隔一陣子再撥，試過六次就先靠中繼 */
+  miss(c) { if (!c || this.calling !== c) return; this.calling = null; c.close(); this.again(); }
+  again() { if (this.host || !this.live || this.tries > 5) return; const mine = this.run; clearTimeout(this.dialT); this.dialT = setTimeout(() => this.run === mine && this.dial(), Math.min(30000, 2000 * 2 ** this.tries++)); }
   link(c) {
-    const run = this.run; c.on('open', () => { if (this.run !== run) return c.close(); this.conns.set(c, null); if (!this.host) this.status('linked'); });
-    c.on('data', (d) => this.run === run && this.take(d, c)); const gone = () => { if (this.run !== run || !this.conns.has(c)) return; const who = this.conns.get(c); this.conns.delete(c); if (this.host) { if (who) this.on({ u: who, t: 'b' }); } else this.status('lost'); }; c.on('close', gone); c.on('error', gone);
+    const run = this.run; c.on('open', () => { if (this.run !== run) return c.close(); if (this.calling === c) this.calling = null; this.tries = 0; this.conns.set(c, null); if (!this.host) this.status('linked'); });
+    const gone = () => { if (this.run !== run) return; if (this.calling === c) return this.miss(c); if (!this.conns.has(c)) return; const r = this.who.get(this.conns.get(c)); this.conns.delete(c); c.close(); if (this.host) { if (r) { r.p = -1e9; r.cut = performance.now(); } } else { const h = this.who.get(this.hostId); if (h) h.p = -1e9; this.again(); this.status('lost'); } };
+    c.on('data', (d) => this.run === run && this.take(d, c)); c.on('close', gone); c.on('error', gone);
+    const pc = c.peerConnection, bad = () => /failed|closed|disconnected/.test(pc.iceConnectionState); pc?.addEventListener('iceconnectionstatechange', () => { if (bad()) setTimeout(() => bad() && gone(), pc.iceConnectionState === 'disconnected' ? 5000 : 0); });
   }
-  take(m, c) {
-    if (!this.live || !m || typeof m !== 'object' || m.v !== 5 || typeof m.u !== 'string' || m.u.length !== 12 || m.u === this.id || !Number.isSafeInteger(m.q) || typeof m.t !== 'string') return;
+  /** 分頁回到前景或網路恢復：斷掉的每一條路都馬上重連 */
+  wake() {
+    if (!this.live) return; this.relay?.wake(); const p = this.peer; if (!p || p.destroyed) this.call().catch(() => {}); else this.revive(p);
+    this.tries = 0; clearTimeout(this.dialT); this.dial();
+  }
+  // ---------- 誰從哪條路來 ----------
+  /** p 直連、b 分頁頻道、w 中繼：最後一次聽到的時間 */
+  mark(u, way, now, l) {
+    let r = this.who.get(u); if (!r) { if (this.who.size > 40) for (const k of this.who.keys()) if (!this.crew().has(k)) this.who.delete(k); r = { p: -1e9, b: -1e9, w: -1e9, link: null, cut: 0, max: -1, got: new Set(), ord: {} }; this.who.set(u, r); } r[way] = now; r.cut = 0; if (l) r.link = l; return r;
+  }
+  direct(u, now = performance.now()) { const r = this.who.get(u); return !!r && now - Math.max(r.p, r.b) < 5000; }
+  /** 房主用：還有哪幾台中繼上的隊友只能靠中繼收位置 */
+  far(skip) { const out = new Set(), now = performance.now(); for (const u of this.crew().keys()) if (u !== this.id && u !== skip && !this.direct(u, now)) { const l = this.who.get(u)?.link; if (l?.up) out.add(l); else for (const x of this.relay.links) out.add(x); } return [...out]; }
+  /** 中繼上的位置封包節流 */
+  due(m) { const g = flow(m), k = m.u + m.t, now = performance.now(); if (!g) return true; if (now - (this.sent.get(k) ?? -1e9) < g - 5) return false; if (this.sent.size > 60) this.sent.clear(); this.sent.set(k, now); return true; }
+  /** 第一次看到才收。不同路的快慢不一，晚到的指令照收，晚到的位置與名單丟掉 */
+  fresh(r, m) {
+    if (m.q <= r.max - LATE || r.got.has(m.q)) return false; const k = flow(m) || m.t === 'list' ? m.t : ''; if (k) { if (m.q < (r.ord[k] ?? -1)) return false; r.ord[k] = m.q; }
+    r.got.add(m.q); r.max = Math.max(r.max, m.q); if (r.got.size > LATE * 2) for (const q of r.got) if (q <= r.max - LATE) r.got.delete(q); return true;
+  }
+  take(m, c, l) {
+    if (!this.live || !m || typeof m !== 'object' || m.v !== 5 || typeof m.u !== 'string' || m.u.length !== 12 || m.u === this.id || !Number.isSafeInteger(m.q) || typeof m.t !== 'string' || (l && this.host && m.fw)) return; // fw：房主自己代轉的訊息，中繼會原樣回送，不能當成隊友也在中繼上
     if (c && this.host) { const who = this.conns.get(c); if (who === null) this.conns.set(c, m.u); else if (who !== m.u) return; }
-    if ((this.last.get(m.u) ?? -1) >= m.q) return; if (this.last.size > 40 && !this.last.has(m.u)) this.last.clear(); this.last.set(m.u, m.q);
-    if (this.host) { for (const o of this.conns.keys()) if (o !== c) this.push(o, m); if (c) this.bc?.postMessage(m); } this.on(m);
+    const now = performance.now(), H = !this.host && this.hostId; if (H && (c || m.u === H)) { this.hostAt = now; this.mark(H, c ? 'p' : l ? 'w' : 'b', now, l); if (l) this.relay.settle(l); }
+    const r = c && !this.host ? this.who.get(m.u) || this.mark(m.u, 'x', now) : this.mark(m.u, l ? 'w' : c ? 'p' : 'b', now, l); if (!this.fresh(r, m)) return; if (this.host && this.crew().has(m.u)) this.pass(m, c, l, r, now); this.on(m);
+  }
+  /** 房主轉送：直連與分頁都給；中繼只補「那一台上還沒有這則訊息」的隊友，不會原路送回 */
+  pass(m, c, l, r, now) {
+    for (const o of this.conns.keys()) if (o !== c) this.push(o, m); if (c || l) this.bc?.postMessage(m);
+    const bulk = !!flow(m), to = this.far(m.u).filter((x) => x !== l && (bulk || x !== r.link || now - r.w > 6000)); if (to.length && this.due(m)) this.relay.send({ ...m, fw: 1 }, to, bulk);
   }
   push(c, m) { if (c.open && !(m.t === 's' && c.dataChannel?.bufferedAmount > 60000)) c.send(m); }
-  send(t, d = {}) { if (!this.live) return; const m = { ...d, v: 5, u: this.id, q: ++this.seq, t }; this.bc?.postMessage(m); for (const c of this.conns.keys()) this.push(c, m); }
-  close() { if (this.live) this.send('b'); this.live = false; this.run = null; const { bc, peer } = this; this.bc = this.peer = null; this.conns = new Map(); this.id = uid(); this.seq = 0; setTimeout(() => { bc?.close(); peer?.destroy(); }, 120); }
+  send(t, d = {}) {
+    if (!this.live) return; const m = { ...d, v: 5, u: this.id, q: ++this.seq, t }; this.bc?.postMessage(m); for (const c of this.conns.keys()) this.push(c, m); const R = this.relay; if (!R) return; if (!flow(m)) return R.send(m);
+    const to = this.host ? this.far() : this.direct(this.hostId) ? [] : R.links; if (to.length && this.due(m)) R.send(m, to, true);
+  }
+  close() {
+    if (this.live) { this.send('b'); this.relay?.flush(); } this.live = false; this.run = null; clearTimeout(this.dialT); const { bc, peer, relay } = this; this.bc = this.peer = this.relay = this.calling = null; this.tries = 0; this.conns = new Map(); this.who = new Map(); this.sent.clear(); this.id = uid(); this.seq = 0; setTimeout(() => { bc?.close(); peer?.destroy(); }, 120); setTimeout(() => relay?.close(), 300);
+  }
 }
 
 /** 其他玩家的車與人，60 FPS 平滑插值 */
@@ -111,14 +157,14 @@ const KEYS2 = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Shift
 export class Multi {
   constructor(G) {
     this.G = G; this.on = false; this.code = ''; this.mode = 'free'; this.started = false; this.players = new Map(); this.rivals = new Map(); this.race = new Race(this); this.rtt = 0; this.sendAt = 0;
-    this.net = new Net((m) => this.take(m), (s) => this.status(s)); let nick = ''; try { nick = localStorage.getItem('yunlin.nick') || ''; } catch { nick = ''; } $('lname').value = text(nick, 12) || NICKS[(Math.random() * NICKS.length) | 0];
+    this.net = new Net((m) => this.take(m), (s) => this.status(s), () => this.players); let nick = ''; try { nick = localStorage.getItem('yunlin.nick') || ''; } catch { nick = ''; } $('lname').value = text(nick, 12) || NICKS[(Math.random() * NICKS.length) | 0];
     const click = (id, f) => { $(id).onclick = (e) => { e.currentTarget.blur(); G.sound.start(); f(); }; };
     click('online', () => this.open()); click('twop', () => this.twoP()); click('lclose', () => this.close()); click('lcreate', () => this.create()); click('ljoin', () => this.join($('lcode').value)); click('lleave', () => { this.leave(); this.panel(); this.say('已離開房間。'); }); click('lgo', () => this.launch()); click('lcopy', () => this.copy()); click('racebtn', () => this.raceKey()); click('sprace', () => this.raceKey()); click('spmenu', () => this.menu()); click('chatbtn', () => this.openChat());
     for (const b of document.querySelectorAll('.lmodes button')) b.onclick = () => { this.pick(b.dataset.m); if (this.on && this.net.host) this.roster(); };
     $('lcode').oninput = () => { $('lcode').value = $('lcode').value.toUpperCase().replace(/[^YL\d-]/g, ''); }; $('lcode').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) this.join($('lcode').value); };
     $('lobby').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); this.close(); } });
     $('quick').replaceChildren(...QUICK.map((t) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => this.chat(t); return b; })); $('chatform').onsubmit = (e) => { e.preventDefault(); this.chat($('chatin').value); }; $('chatin').onkeydown = (e) => { if (e.key === 'Escape') this.closeChat(); };
-    addEventListener('pagehide', () => this.net.close()); addEventListener('beforeunload', (e) => { if (G.p2 && G.state === 'play') e.preventDefault(); }); this.beat();
+    addEventListener('pagehide', () => this.net.close()); document.addEventListener('visibilitychange', () => { if (!document.hidden) this.net.wake(); }); addEventListener('online', () => this.net.wake()); addEventListener('beforeunload', (e) => { if (G.p2 && G.state === 'play') e.preventDefault(); }); this.beat();
     const q = (new URLSearchParams(location.search).get('room') || '').toUpperCase(); if (ROOM.test(q)) { $('lcode').value = q; this.open(); this.say(`朋友邀你加入房間 ${q}，按「加入」就能會合。`); }
   }
   // ---------- 房間視窗 ----------
@@ -135,24 +181,35 @@ export class Multi {
   }
   // ---------- 建立與加入 ----------
   async create(tries = 0) {
-    if (this.busy) return; this.busy = true; const name = this.nick(); this.code = `YL-${1000 + Math.floor(Math.random() * 9000)}`; this.say('建立房間中…'); const wait = this.net.open(this.code, true); this.race.stop(); this.on = true; this.started = false; this.players.clear(); this.players.set(this.net.id, { id: this.net.id, name, color: COLORS[0], host: true }); this.panel(); this.busy = false;
-    try { await wait; if (this.on) this.say(this.local('房間開好了，把邀請連結傳給朋友。')); } catch (e) { if (!this.on) return; if (e.message === 'unavailable-id' && tries < 4) { this.drop(); return this.create(tries + 1); } this.say(`${WHY[e.message] || '跨裝置連線暫時不通'}。同一台電腦的其他分頁仍能用這個房號加入，也可以改玩「雙人分割畫面」。`, true); }
+    if (this.busy) return; this.busy = true; const name = this.nick(), code = (this.code = `YL-${1000 + Math.floor(Math.random() * 9000)}`); this.moved = tries; this.say('建立房間中…'); const wait = this.net.open(code, true), relay = this.net.relay; this.race.stop(); this.on = true; this.started = false; this.players.clear(); this.players.set(this.net.id, { id: this.net.id, name, color: COLORS[0], host: true }); this.panel(); this.busy = false;
+    const same = () => this.on && this.net.host && this.code === code, open = () => same() && this.say(this.local('房間開好了，把邀請連結傳給朋友。')); let direct = null;
+    relay.ready.then(() => setTimeout(() => { if (direct === null) open(); }, 1200), () => {}); // 中繼先通就先說，不必等直連
+    try { await wait; direct = true; open(); } catch (e) {
+      if (!same()) return; if (e.message === 'unavailable-id') return this.move(); direct = false; try { await relay.ready; if (same()) this.say(this.local('房間開好了，目前走中繼通道，跨裝置一樣能加入。把邀請連結傳給朋友。')); }
+      catch { if (same()) this.say(`${WHY[e.message] || '跨裝置連線暫時不通'}，中繼通道也連不上。同一台電腦的其他分頁仍能用這個房號加入，也可以改玩「雙人分割畫面」。`, true); }
+    }
   }
+  /** 房號剛好和別人一樣，而且還沒有人加入：換一個 */
+  move() { const n = (this.moved || 0) + 1; if (this.players.size > 1 || this.started || n > 4) return; this.drop(); this.create(n); }
   local(t) { return /^(localhost|127\.|\[::1\])/.test(location.hostname) ? `${t}你現在開的是本機版，連結只有這台電腦能開；跨裝置請用線上版，或請朋友在自己的遊戲輸入房號。` : t; }
   async join(raw) {
-    const code = text(raw, 9).toUpperCase().replace(/^(YL)?-?(\d{4})$/, 'YL-$2'); if (!ROOM.test(code)) return this.say('房號格式是 YL- 加四個數字，例如 YL-4829。', true); if (this.busy) return; this.busy = true; const name = this.nick(); this.code = code; this.say(`正在加入 ${code}…`); this.why = ''; let done = null; const got = new Promise((r) => (done = r)); this.joined = done;
-    this.net.open(code, false).catch((e) => { this.why = this.why || e.message; }); const hi = () => { if (!this.on) this.net.send('hi', { name }); }; setTimeout(hi, 60); const t = setInterval(hi, 700), limit = setTimeout(() => done(false), 12000), r = await got; clearInterval(t); clearTimeout(limit); this.busy = false; this.joined = null;
-    if (r === true) { this.race.stop(); this.panel(); this.say(this.started ? '已加入！按「進入遊戲」會合。' : '已加入，等房主開始。'); return; } this.net.close(); this.say(r === 'full' ? `這個房間已經滿 ${MAX} 人了。` : `${WHY[this.why] || '沒有收到房主回應，請確認房號和房主是否在線'}。也可以把邀請連結開在同一台電腦的另一個分頁，或改玩「雙人分割畫面」。`, true);
+    const code = text(raw, 9).toUpperCase().replace(/^(YL)?-?(\d{4})$/, 'YL-$2'); if (!ROOM.test(code)) return this.say('房號格式是 YL- 加四個數字，例如 YL-4829。', true); if (this.busy) return; this.busy = true; this.pings = []; const name = this.nick(); this.code = code; this.say('正在連線配對伺服器…'); this.why = ''; let done = null; const got = new Promise((r) => (done = r)); this.joined = done;
+    this.net.open(code, false).catch((e) => { this.why = this.why || e.message; if (this.joined === done && this.net.relay?.dead) this.say('配對伺服器沒有回應，再試一次…'); }); const relay = this.net.relay, hi = () => { if (!this.on) this.net.send('hi', { name }); }; setTimeout(hi, 60); const t = setInterval(hi, 700), limit = setTimeout(() => done(false), 18000), r = await got; clearInterval(t); clearTimeout(limit); this.busy = false; this.joined = null;
+    if (r === true) { this.race.stop(); this.panel(); this.say(this.started ? '已加入！按「進入遊戲」會合。' : '已加入，等房主開始。'); return; } const up = relay.up; this.net.close(); this.say(r === 'full' ? `這個房間已經滿 ${MAX} 人了。` : `${up ? '沒有收到房主回應，請確認房號，以及房主的遊戲還開著' : WHY[this.why] || '連不上配對伺服器和中繼通道，請檢查網路'}。也可以把邀請連結開在同一台電腦的另一個分頁，或改玩「雙人分割畫面」。`, true);
   }
-  status(s) { if (s === 'linked') this.net.send('hi', { name: text($('lname').value, 12) || NICKS[0] }); else if (s === 'lost') { if (this.on && !this.bcHost()) this.hostGone(); } else { this.why = s; if (s === 'peer-unavailable' && this.joined) setTimeout(() => this.joined?.(false), 1500); } }
-  bcHost() { return performance.now() - (this.bcSeen || -1e9) < 3000; }
+  /** 傳輸層的消息：relay 中繼通了、linked 直連通了、lost 直連斷了，其他是配對伺服器的錯誤代碼 */
+  status(s) {
+    const N = this.net; if (s === 'lost') return this.on && this.side(); if (s === 'relay' || s === 'linked') { if (N.host) return this.on && this.roster(); this.hello(); if (this.joined) this.say(s === 'relay' ? '已連上中繼通道，等待房主回應…' : '已直接連上房主，等待回應…'); return; }
+    this.why = s; const end = this.joined; if (s === 'peer-unavailable' && end) setTimeout(() => { if (this.joined === end) end(false); }, N.relay?.dead ? 1500 : 10000); // 直連找不到房主時，多等中繼一會兒
+  }
+  hello() { this.net.send('hi', { name: text($('lname').value, 12) || NICKS[0] }); }
   async copy() { const u = `${location.origin}${location.pathname}?room=${this.code}`; try { await navigator.clipboard.writeText(u); this.say(this.local('邀請連結已複製。')); } catch { this.say(`請手動複製：${u}`); } }
   launch() { if (this.net.host && !this.started) { this.started = true; this.roster(); this.net.send('g', { mode: this.mode }); } this.begin(this.mode); }
   begin(mode) {
     const G = this.G; $('lobby').classList.remove('on'); document.activeElement?.blur(); this.started = true; const want = mode === 'coop' ? 'escape' : 'free'; if (G.state === 'lobby') G.state = 'play';
     if (G.state !== 'play' || G.mode !== want || G.p2) { G.start(want); const i = [...this.players.keys()].indexOf(this.net.id), P = G.player; if (i >= 0 && this.players.size > 1) { const [r, b] = formation(i), h = P.heading; P.place(P.pos.x - Math.cos(h) * r - Math.sin(h) * b, P.pos.z + Math.sin(h) * r - Math.cos(h) * b, h); } } this.panel(); G.toast(`🌐 房間 ${this.code}　按 <kbd>Y</kbd> 聊天${mode === 'coop' ? '' : '，<kbd>P</kbd> 開國道衝刺賽'}`); if (mode === 'race' && this.net.host) setTimeout(() => this.on && !this.race.on && this.raceKey(), 2600); if (mode === 'heist' && this.net.host) setTimeout(() => this.on && G.state === 'play' && G.heist.open(), 1200);
   }
-  roster() { this.net.send('list', { mode: this.mode, started: this.started, list: [...this.players.values()].map(({ id, name, color, host }) => ({ id, name, color, host: !!host })) }); this.panel(); if (this.G.heist && !this.G.heist.on) this.G.heist.sync(); }
+  roster() { this.net.send('list', { age: Math.round(performance.now() - this.net.born), mode: this.mode, started: this.started, list: [...this.players.values()].map(({ id, name, color, host }) => ({ id, name, color, host: !!host })) }); this.panel(); if (this.G.heist && !this.G.heist.on) this.G.heist.sync(); }
   setList(m) {
     if (!Array.isArray(m.list)) return false; const next = new Map(); for (const p of m.list.slice(0, MAX)) if (p && typeof p.id === 'string' && p.id.length === 12) next.set(p.id, { id: p.id, name: text(p.name, 12) || '玩家', color: hex(p.color, COLORS[next.size]), host: p.id === m.u }); if (!next.has(this.net.id)) return false;
     this.players = next; if (MODES[m.mode]) this.mode = m.mode; this.started = m.started === true; for (const id of this.rivals.keys()) if (!next.has(id)) this.dropRival(id); for (const b of document.querySelectorAll('.lmodes button')) b.classList.toggle('on', b.dataset.m === this.mode); this.G.heist?.sync(); this.panel(); return true;
@@ -160,13 +217,18 @@ export class Multi {
   dropRival(id) { this.G.heist?.left(id); this.rivals.get(id)?.drop(); this.rivals.delete(id); this.race.leave(id); }
   drop() { this.net.close(); this.on = this.started = false; this.busy = false; for (const id of [...this.rivals.keys()]) this.dropRival(id); this.players.clear(); this.race.stop(); this.G.heist?.stop(); this.G.heist?.close(); $('chatlog').replaceChildren(); this.closeChat(); this.panel(); }
   leave() { if (this.on) this.drop(); else this.race.stop(); }
-  hostGone() { const G = this.G; this.drop(); this.say('房主離線，房間已關閉。', true); if (G.state === 'title') return; if (G.mode === 'escape') G.start('free'); G.toast('🌐 房主離線，房間關閉，已回到自由模式'); }
+  hostGone(why = '房主離線，房間已關閉') { const G = this.G; this.drop(); this.say(`${why}。`, true); if (G.state === 'title') return; if (G.mode === 'escape') G.start('free'); G.toast(`🌐 ${why}，已回到自由模式`); }
   // ---------- 收送 ----------
   /** 依人數決定送出頻率；用累加的時間點排程，計時誤差不會越積越多 */
   beat() { const now = performance.now(), gap = sendGap(this.players.size); this.sendAt += gap; if (this.sendAt < now) this.sendAt = now + gap; setTimeout(() => this.beat(), this.sendAt - now); this.pulse(); }
   pulse() {
-    if (this.on) this.G.heist?.pulse(); if (!this.on) return; const G = this.G, P = G.player, now = performance.now(); if (now > (this.pingAt || 0)) { this.pingAt = now + 2000; if (!this.net.host) this.net.send('p', { n: now }); this.side(); if (!this.net.host && !this.net.conns.size && this.bcSeen && now - this.bcSeen > 75000) return this.hostGone(); }
+    if (this.on) this.G.heist?.pulse(); if (!this.on) return; const G = this.G, P = G.player, now = performance.now(); if (now > (this.pingAt || 0)) { const nap = now - (this.pingAt || now) > 3000; this.pingAt = now + 2000; if (!this.net.host) this.net.send('p', { n: now }); this.side(); if (this.quiet(now, nap)) return; }
     if (G.state === 'title' || !this.started) return; const v = P.riding ? P.car : null, r = (n) => Math.round(n * 100) / 100; this.net.send('s', { x: r(P.pos.x), y: r(P.pos.y), z: r(P.pos.z), rot: r(P.heading), steer: r(P.steer || 0), spd: r(P.speed), vehType: v ? v.type : null, paint: v ? (typeof v.paint === 'string' ? v.paint : v.color ? '#' + v.color.getHexString() : null) : null, nitro: !!P.nosOn, brake: !!v?.brake, siren: !!v?.siren, wanted: G.wanted.level, onFoot: !v, hp: Math.round(P.hp), carHp: v ? Math.round((v.hp / v.maxHp) * 1000) / 10 : 100, carFire: v?.burn != null, lamp: v?.lampBad || 0, dents: (v?.dents || []).map((q) => q.map(r)) });
+  }
+  /** 太久沒聽到才算離線，不管是哪一條路。自己的分頁剛睡醒時，先多給 20 秒重連 */
+  quiet(now, nap) {
+    const N = this.net, limit = 90000; if (!N.host) { if (nap) N.hostAt = Math.max(N.hostAt, now - limit + 20000); if (now - N.hostAt > limit) { this.hostGone(); return true; } return false; }
+    for (const p of [...this.players.values()]) { if (p.id === N.id) continue; const r = N.who.get(p.id); if (r && nap) r.b = Math.max(r.b, now - 5001); const at = Math.max(p.at || 0, r ? Math.max(r.p, r.b, r.w, r.cut) : 0); if (now - at > (r?.cut ? 20000 : limit)) this.take({ u: p.id, t: 'b' }); } return false;
   }
   /** 撞到隊友的車：請對方扣自己的耐久 */
   dent(to, d, x, z) { if (this.on) this.net.send('k', { to, d: Math.round(d * 10) / 10, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 }); }
@@ -174,20 +236,22 @@ export class Multi {
   boom(v, left) { if (this.on && this.started) this.net.send('x', { vehType: v.type, x: v.x, y: v.pos.y, z: v.z, rot: v.h, left: Math.round(left * 100) / 100, paint: typeof v.paint === 'string' ? v.paint : v.color ? '#' + v.color.getHexString() : null }); }
   take(m) {
     const N = this.net, H = m.u === N.hostId;
-    if (m.t === 'hi' && N.host && this.on) { if (!this.players.has(m.u)) { if (this.players.size >= MAX) return N.send('no', { to: m.u }); const used = [...this.players.values()].map((p) => p.color), base = text(m.name, 12) || '玩家'; let name = base; for (let i = 2; [...this.players.values()].some((p) => p.name === name); i++) name = `${base.slice(0, 11)}${i}`; this.players.set(m.u, { id: m.u, name, color: COLORS.find((c) => !used.includes(c)) }); this.log('', `${name} 加入房間`); this.G.sound.pickup(); } return this.roster(); }
-    if (m.t === 'no' && m.to === N.id) return this.joined?.('full'); if (m.t === 'list' && !N.host && (!this.on || H)) { if (!this.on) N.hostId = m.u; if (this.setList(m)) { if (!this.on) { this.on = true; this.joined?.(true); this.panel(); } } else if (!this.on) N.hostId = null; else this.hostGone(); return; }
-    if (!this.on || !this.players.has(m.u)) return; const who = this.players.get(m.u); if (H) this.bcSeen = performance.now();
+    if (m.t === 'hi' && N.host && this.on) { if (!this.players.has(m.u)) { if (this.players.size >= MAX) return N.send('no', { to: m.u }); const used = [...this.players.values()].map((p) => p.color), base = text(m.name, 12) || '玩家'; let name = base; for (let i = 2; [...this.players.values()].some((p) => p.name === name); i++) name = `${base.slice(0, 11)}${i}`; this.players.set(m.u, { id: m.u, name, at: performance.now(), color: COLORS.find((c) => !used.includes(c)) }); this.log('', `${name} 加入房間`); this.G.sound.pickup(); } return this.roster(); }
+    if (m.t === 'no' && m.to === N.id) { if (this.on && H) return this.hostGone('離線太久，位子已經被別人補上了'); return this.joined?.('full'); } if (m.t === 'list' && N.host) return this.clash(m); if (m.t === 'list' && !N.host && (!this.on || H)) { if (!this.on) { N.hostId = m.u; N.hostAt = performance.now(); } if (this.setList(m)) { if (!this.on) { this.on = true; this.joined?.(true); this.panel(); } } else if (!this.on) N.hostId = null; else if (performance.now() > (this.backAt || 0)) { this.backAt = performance.now() + 2000; this.hello(); } return; }
+    if (!this.on || !this.players.has(m.u)) return; const who = this.players.get(m.u);
     if (m.t === 's') { let r = this.rivals.get(m.u); if (this.G.state === 'title') return; if (!r) this.rivals.set(m.u, (r = new Rival(this.G, m.u, who.name, who.color))); r.take(m); }
     else if (m.t === 'c') { const now = performance.now(); if (now - (who.chatAt || -1e9) < 350) return; who.chatAt = now; const t = text(m.text, 60); if (t) { this.log(who.name, t, who.color); this.G.sound.click(); } }
     else if (m.t === 'k') { const P = this.G.player, now = performance.now(); if (m.to !== N.id || this.G.state !== 'play' || !P.riding || now - (who.dentAt || -1e9) < 300) return; who.dentAt = now; const c = num(m.d, 0, 45); if (this.G.damage.hit(P.car, c, num(m.x, -1, 1), num(m.z, -1, 1), c * 2)) { this.G.sound.crash(0.5); this.G.damage.spark(P.car, num(m.x, -1, 1), num(m.z, -1, 1)); } }
     else if (m.t === 'x') { const now = performance.now(); if (this.G.state === 'title' || !CARS.includes(m.vehType) || now - (who.boomAt || -1e9) < 1200) return; who.boomAt = now; this.G.damage.remote(m.vehType, num(m.x, -460, 940), num(m.y, -14, 20), num(m.z, -670, 1340), num(m.rot, -10, 10), hex(m.paint, null), num(m.left, 0, 2.5)); }
     else if (m.t === 'b') { if (H) return this.hostGone(); if (N.host) { this.players.delete(m.u); this.roster(); } this.dropRival(m.u); this.log('', `${who.name} 離開房間`); }
-    else if (m.t === 'p' && N.host) N.send('o', { to: m.u, n: num(m.n, 0, 1e12) }); else if (m.t === 'o' && H && m.to === N.id) this.rtt = clamp(performance.now() - num(m.n, 0, 1e12), 0, 5000);
+    else if (m.t === 'p' && N.host) N.send('o', { to: m.u, n: num(m.n, 0, 1e12) }); else if (m.t === 'o' && H && m.to === N.id) { this.rtt = clamp(performance.now() - num(m.n, 0, 1e12), 0, 5000); this.pings = [...(this.pings || []).slice(-3), this.rtt]; }
     else if (m.t === 'g' && H && MODES[m.mode]) { this.mode = m.mode; this.begin(m.mode); }
-    else if (m.t === 'q' && N.host) this.raceKey(who.name); else if (m.t === 'r' && H && Array.isArray(m.ids)) this.raceOn(m.ids.filter((i) => typeof i === 'string').slice(0, MAX), num(m.wait, 1500, 8000, 4500) - this.rtt / 2);
+    else if (m.t === 'q' && N.host) this.raceKey(who.name); else if (m.t === 'r' && H && Array.isArray(m.ids)) this.raceOn(m.ids.filter((i) => typeof i === 'string').slice(0, MAX), num(m.wait, 1500, 8000, 4500) - Math.min(this.rtt, ...(this.pings || [])) / 2); /* 取最近最小的延遲，偶爾卡一下不會害人偷跑 */
     else if (m.t === 'f') { const e = this.race.list.find((q) => q.id === m.u); if (e) this.race.finish(e, num(m.ms, 1000, 600000, 600000)); }
     else if (/^h[bsrue]$/.test(m.t)) this.G.heist.take(m, who, H); else if (m.t === 'e') this.catchUp(who.name, m.side, num(m.n, 0, 4) | 0); else if (m.t === 'w') this.G.toast(`🎉 ${this.race.safe(who.name)} 成功逃離雲林！`);
   }
+  /** 聽到另一位房主用同一個房號：先開的留下，後開的換房號 */
+  clash(m) { const now = performance.now(); if (!this.on || this.players.has(m.u)) return; if (num(m.age, 0, 1e12) > now - this.net.born) this.move(); else if (now > (this.clashAt || 0)) { this.clashAt = now + 2000; this.roster(); } }
   // ---------- 合作逃離 ----------
   grabbed(side) { if (this.on && !this.remote && this.G.mode === 'escape') this.net.send('e', { side, n: this.G.escape.prog[side] }); }
   catchUp(name, side, n) {
@@ -207,13 +271,13 @@ export class Multi {
     this.race.start(ids.filter((i) => this.players.has(i)).map((i) => { const p = this.players.get(i), me = i === this.net.id, M = this; return { id: i, name: p.name, color: p.color, me: me ? G.player : null, get p() { return me ? G.player : M.rivals.get(i); } }; }), Math.max(900, wait));
   }
   // ---------- 聊天 ----------
-  openChat() { if (!this.on) return this.G.toast('💬 先開房間或加入房間才能聊天'); $('chatform').hidden = false; this.G.player.keys.clear(); setTimeout(() => $('chatin').focus(), 0); }
+  openChat() { if (!this.on) return this.G.toast('💬 先開房間或加入房間才能聊天'); $('chatform').hidden = false; this.G.player.release(); this.G.player.keys.clear(); setTimeout(() => $('chatin').focus(), 0); }
   closeChat() { $('chatform').hidden = true; $('chatin').value = ''; $('chatin').blur(); }
   chat(t) { t = text(t, 60); if (t && this.on) { this.net.send('c', { text: t }); const me = this.players.get(this.net.id); this.log(me.name, t, me.color); } this.closeChat(); }
   log(name, t, color) { const p = document.createElement('p'), b = document.createElement('b'); b.textContent = name ? `${name}：` : '🌐 '; if (color) b.style.color = color; p.append(b, t); $('chatlog').append(p); while ($('chatlog').children.length > 6) $('chatlog').firstChild.remove(); setTimeout(() => (p.style.opacity = 0), 11000); setTimeout(() => p.remove(), 11800); }
   // ---------- 畫面 ----------
   side() {
-    $('rping').innerHTML = this.net.host ? `房主<span class="u">・${this.players.size} 人</span>` : `${Math.round(this.rtt)} ms`; $('racebtn').hidden = this.G.mode === 'escape' || this.G.heist.on; $('heistbtn').hidden = $('racebtn').hidden;
+    const N = this.net; $('rping').innerHTML = N.host ? `房主<span class="u">・${this.players.size} 人</span>` : performance.now() - N.hostAt > 7000 ? '重連中…' : `${N.direct(N.hostId) ? '直連' : '中繼'} ${Math.round(this.rtt)} ms`; $('racebtn').hidden = this.G.mode === 'escape' || this.G.heist.on; $('heistbtn').hidden = $('racebtn').hidden;
     $('rlist').replaceChildren(...[...this.players.values()].map((p) => { const d = document.createElement('div'), i = document.createElement('i'), n = document.createElement('span'), s = document.createElement('small'), r = this.rivals.get(p.id), me = p.id === this.net.id; i.style.background = p.color; n.textContent = p.name; const w = me ? this.G.wanted.level : r?.s?.wanted || 0; s.innerHTML = me ? '你' : !r?.s ? '準備中' : `${w ? `<b>★${w}</b> ` : ''}${r.s.foot ? '步行' : Math.round(Math.abs(r.s.spd) * 3) + '<span class="u"> km/h</span>'}`; d.append(i, n, s); return d; }));
   }
   marks() { return [...this.rivals.values()].filter((r) => r.s && performance.now() - r.seen < 9000).map((r) => ({ x: r.x, z: r.z, name: r.name, color: r.color })); }
